@@ -80,7 +80,7 @@ GS-Tube/
 
 ## Download & Installation
 
-1. Download the latest signed **`GSTube-release.apk`** from [**GitHub Releases**](https://github.com/gstutorial/GS-Tube/releases/latest).
+1. Download the latest signed **`GSTube-arm64-v8a-release.apk`** (recommended for modern 64-bit Android smartphones) or **`GSTube-release.apk`** (universal multi-ABI) from [**GitHub Releases**](https://github.com/gstutorial/GS-Tube/releases/latest).
 2. Allow **Install unknown apps** if prompted by Android and install the APK.
 3. Open **You -> Settings -> Sign in** once to link your YouTube account for personalized Home, Music, Shorts, and Subscription feeds.
 
