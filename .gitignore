@@ -1,0 +1,17 @@
+*.apk
+*.aab
+*.ap_
+*.dex
+.gradle/
+build/
+app/build/
+app/.cxx/
+repos/SmartTube/**/build/
+repos/SmartTube/.gradle/
+repos/SmarterTube/
+local.properties
+keystore/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db

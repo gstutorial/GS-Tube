@@ -1,0 +1,134 @@
+apply from: gradle.ext.sharedModulesConstants
+apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+
+android {
+    namespace 'com.utube.mobile'
+    compileSdk project.ext.compileSdkVersion
+    buildToolsVersion '34.0.0'
+
+    defaultConfig {
+        applicationId "com.gstube.mobile"
+        minSdk 24
+        targetSdk 34
+        versionCode((project.findProperty("UTUBE_VERSION_CODE") ?: System.getenv("UTUBE_VERSION_CODE") ?: "1").toString().toInteger())
+        versionName((project.findProperty("UTUBE_VERSION_NAME") ?: System.getenv("UTUBE_VERSION_NAME") ?: "1.0.0").toString())
+
+        def ghOwner = (project.findProperty("GITHUB_OWNER") ?: System.getenv("GITHUB_OWNER") ?: "gstutorial").toString()
+        buildConfigField "String", "REMOTE_CONFIG_URL", "\"https://raw.githubusercontent.com/${ghOwner}/GS-Tube/main/gs_remote_config.json\""
+        buildConfigField "String", "UPDATE_MANIFEST_URL", "\"https://raw.githubusercontent.com/${ghOwner}/GS-Tube/main/update.json\""
+
+        multiDexEnabled = true
+        missingDimensionStrategy 'default', 'ststable'
+
+        ndk {
+            abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86_64'
+        }
+    }
+
+    signingConfigs {
+        release {
+            def ksPath = project.findProperty("UTUBE_STORE_FILE")?.toString() ?: System.getenv("UTUBE_STORE_FILE")
+            def ksFile = ksPath ? file(ksPath) : file("../keystore/utube-release.jks")
+            if (ksFile.exists()) {
+                storeFile ksFile
+                storePassword(project.findProperty("UTUBE_STORE_PASSWORD")?.toString() ?: System.getenv("UTUBE_STORE_PASSWORD") ?: "utube2026release")
+                keyAlias(project.findProperty("UTUBE_KEY_ALIAS")?.toString() ?: System.getenv("UTUBE_KEY_ALIAS") ?: "utube")
+                keyPassword(project.findProperty("UTUBE_KEY_PASSWORD")?.toString() ?: System.getenv("UTUBE_KEY_PASSWORD") ?: "utube2026release")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (signingConfigs.release.storeFile != null && signingConfigs.release.storeFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = '1.8'
+    }
+
+    buildFeatures {
+        compose true
+        buildConfig true
+    }
+
+    composeOptions {
+        kotlinCompilerExtensionVersion '1.4.3'
+    }
+
+    packagingOptions {
+        resources {
+            excludes += ['/META-INF/{AL2.0,LGPL2.1}', 'META-INF/DEPENDENCIES']
+        }
+    }
+}
+
+dependencies {
+    // SmartTube Upstream Engine Modules
+    implementation project(':sharedutils')
+    implementation project(':appupdatechecker2')
+    implementation project(':mediaserviceinterfaces')
+    implementation project(':youtubeapi')
+
+    // SmartTube Custom ExoPlayer + SABR
+    implementation project(':exoplayer-library-core')
+    implementation project(':exoplayer-library-dash')
+    implementation project(':exoplayer-library-sabr')
+    implementation project(':exoplayer-library-hls')
+    implementation project(':exoplayer-library-smoothstreaming')
+    implementation project(':exoplayer-library-ui')
+    implementation project(':exoplayer-extension-okhttp')
+    implementation project(':exoplayer-extension-cronet')
+    implementation project(':exoplayer-extension-mediasession')
+    implementation project(':exoplayer-extension-vp9')
+    implementation project(':exoplayer-extension-opus')
+    implementation project(':exoplayer-extension-flac')
+    implementation project(':exoplayer-extension-ffmpeg')
+
+    // Reactive / Networking / TLS
+    implementation 'io.reactivex.rxjava2:rxandroid:' + rxAndroidVersion
+    implementation 'io.reactivex.rxjava2:rxjava:' + rxJavaVersion
+    implementation 'org.conscrypt:conscrypt-android:' + conscryptVersion
+    implementation 'androidx.multidex:multidex:' + multiDexVersion
+    implementation 'androidx.work:work-runtime:' + workVersion
+    implementation 'com.google.guava:guava:' + guavaVersion
+
+    // AndroidX + Material 3 + Jetpack Compose (Kotlin 1.8.10 + Compose Compiler 1.4.3)
+    implementation 'androidx.core:core-ktx:' + kotlinCoreXVersion
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'androidx.activity:activity-compose:1.7.2'
+    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.6.2'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.6.2'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.6.2'
+    implementation 'androidx.navigation:navigation-compose:2.6.0'
+    implementation 'androidx.media:media:1.6.0'
+
+    def composeBom = platform('androidx.compose:compose-bom:2023.08.00')
+    implementation composeBom
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-graphics'
+    implementation 'androidx.compose.ui:ui-tooling-preview'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-extended'
+
+    // Image loading & caching
+    implementation 'io.coil-kt:coil-compose:2.4.0'
+
+    // Material XML base for window/splash themes
+    implementation 'com.google.android.material:material:1.10.0'
+
+    debugImplementation 'androidx.compose.ui:ui-tooling'
+    testImplementation 'junit:junit:4.13.2'
+}

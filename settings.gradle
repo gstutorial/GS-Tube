@@ -1,0 +1,49 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = "GS-Tube"
+include ':app'
+
+def rootDir = settingsDir
+
+gradle.ext.sharedModulesRoot = new File(rootDir, 'repos/SmartTube/SharedModules')
+apply from: new File(gradle.ext.sharedModulesRoot, 'core_settings.gradle')
+
+gradle.ext.sharedModulesConstants = new File(gradle.ext.sharedModulesRoot, 'constants.gradle')
+
+gradle.ext.mediaServiceCoreRoot = new File(rootDir, 'repos/SmartTube/MediaServiceCore')
+apply from: new File(gradle.ext.mediaServiceCoreRoot, 'core_settings.gradle')
+
+def exoRoot = new File(rootDir, 'repos/SmartTube/exoplayer-amzn-2.10.6')
+gradle.ext.exoplayerRoot = exoRoot
+gradle.ext.exoplayerModulePrefix = 'exoplayer-'
+
+def exoModules = [
+    'library': 'library/all',
+    'library-core': 'library/core',
+    'library-dash': 'library/dash',
+    'library-sabr': 'library/sabr',
+    'library-hls': 'library/hls',
+    'library-smoothstreaming': 'library/smoothstreaming',
+    'library-ui': 'library/ui',
+    'extension-okhttp': 'extensions/okhttp',
+    'extension-cronet': 'extensions/cronet',
+    'extension-mediasession': 'extensions/mediasession',
+    'extension-vp9': 'extensions/vp9',
+    'extension-opus': 'extensions/opus',
+    'extension-flac': 'extensions/flac',
+    'extension-ffmpeg': 'extensions/ffmpeg',
+    'testutils': 'testutils',
+    'testutils-robolectric': 'testutils_robolectric'
+]
+
+exoModules.each { name, relPath ->
+    def fullName = ':exoplayer-' + name
+    include fullName
+    project(fullName).projectDir = new File(exoRoot, relPath)
+}

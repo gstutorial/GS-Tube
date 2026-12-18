@@ -1,0 +1,3 @@
+[submodule "repos/SmartTube"]
+	path = repos/SmartTube
+	url = https://github.com/yuliskov/SmartTube.git
