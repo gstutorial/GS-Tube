@@ -2,9 +2,9 @@
 
 <img src="app/src/main/res/drawable-nodpi/ic_gs_tube_badge.png" alt="GS Tube Logo" width="116" />
 
-# GS Tube
+# GS Tube (`GS-Tube` / `gstube`)
 
-**A touch-first, Material 3 Android smartphone video client built by Gobind Sharma on top of the SmartTube (`MediaServiceCore`) engine.**
+**A touch-first, Material 3 Android smartphone video client built by Gobind Sharma on top of the SmartTube (`MediaServiceCore`) engine — official repository: [`github.com/gstutorial/GS-Tube`](https://github.com/gstutorial/GS-Tube).**
 
 [![Latest Release](https://img.shields.io/github/v/release/gstutorial/GS-Tube?style=for-the-badge&color=FF0033&label=Latest%20Release)](https://github.com/gstutorial/GS-Tube/releases/latest)
 [![Sync & Build](https://img.shields.io/github/actions/workflow/status/gstutorial/GS-Tube/sync-and-release.yml?branch=main&style=for-the-badge&label=CI%20Sync%20%26%20Build)](https://github.com/gstutorial/GS-Tube/actions/workflows/sync-and-release.yml)
