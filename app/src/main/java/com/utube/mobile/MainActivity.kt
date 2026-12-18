@@ -137,6 +137,7 @@ class MainActivity : ComponentActivity() {
 
     private val vm: UTubeViewModel by viewModels()
     private var wasInPipSession = false
+    private var pipExitedAtMs = 0L
 
     private val pipControlReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -193,6 +194,9 @@ class MainActivity : ComponentActivity() {
                     }
                 } else if (wasInShortsTab) {
                     wasInShortsTab = false
+                    if (vm.shortsFilter.value != com.utube.mobile.engine.ShortsFeedFilter.ALL) {
+                        vm.selectShortsFilter(com.utube.mobile.engine.ShortsFeedFilter.ALL)
+                    }
                     // Leaving Shorts tab stops Shorts playback (never keep Shorts in small landscape mini-player)
                     if (playerState.currentVideo?.isShorts == true) {
                         vm.playerController.stopAndClose()
@@ -297,7 +301,11 @@ class MainActivity : ComponentActivity() {
                                 onBack = { overlayPage = OverlayPage.NONE },
                                 onPlayNotificationVideo = { item ->
                                     overlayPage = OverlayPage.NONE
-                                    vm.playerController.playVideo(item)
+                                    if (item.isShorts) {
+                                        vm.openShortsViewer(listOf(item), 0)
+                                    } else {
+                                        vm.playerController.playVideo(item)
+                                    }
                                 },
                                 onOpenSearch = { overlayPage = OverlayPage.SEARCH },
                                 onOpenChannel = { cid, title ->
@@ -397,7 +405,7 @@ class MainActivity : ComponentActivity() {
                                     playerState.isMiniPlayer &&
                                     playerState.currentVideo?.isShorts != true &&
                                     activeShortsViewer == null,
-                                enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.88f, animationSpec = tween(180, easing = FastOutSlowInEasing)),
+                                enter = androidx.compose.animation.EnterTransition.None,
                                 exit = fadeOut(tween(100)) + scaleOut(targetScale = 0.88f, animationSpec = tween(100))
                             ) {
                                 Box(
@@ -511,10 +519,14 @@ class MainActivity : ComponentActivity() {
                     androidx.compose.animation.AnimatedVisibility(
                         visible = showFullPlayer,
                         enter = slideInVertically(
-                            initialOffsetY = { (it * 0.25f).toInt() },
-                            animationSpec = tween(220, easing = FastOutSlowInEasing)
-                        ) + fadeIn(animationSpec = tween(160)),
-                        exit = fadeOut(animationSpec = tween(90))
+                            initialOffsetY = { (it * 0.16f).toInt() },
+                            animationSpec = tween(230, easing = FastOutSlowInEasing)
+                        ) + fadeIn(animationSpec = tween(170)),
+                        exit = if (playerState.isMiniPlayer) {
+                            androidx.compose.animation.ExitTransition.None
+                        } else {
+                            fadeOut(animationSpec = tween(110))
+                        }
                     ) {
                         WatchPlayerOverlay(
                             vm = vm,
@@ -532,10 +544,18 @@ class MainActivity : ComponentActivity() {
 
                     activeShortsViewer?.let { (shortsItems, startIdx) ->
                         val targetKey = "${shortsItems.getOrNull(startIdx)?.videoId ?: ""}_$startIdx"
-                        androidx.compose.runtime.key(targetKey) {
-                            BackHandler(enabled = true) {
+                        val handleViewerBack: () -> Unit = {
+                            val curF = vm.shortsFilter.value
+                            if (curF == com.utube.mobile.engine.ShortsFeedFilter.LIVE ||
+                                curF == com.utube.mobile.engine.ShortsFeedFilter.SUBSCRIPTIONS
+                            ) {
+                                vm.selectShortsFilter(com.utube.mobile.engine.ShortsFeedFilter.ALL)
+                            } else {
                                 vm.closeShortsViewer()
                             }
+                        }
+                        androidx.compose.runtime.key(targetKey) {
+                            BackHandler(enabled = true, onBack = handleViewerBack)
                             ShortsFeedPager(
                                 vm = vm,
                                 items = shortsItems,
@@ -543,7 +563,7 @@ class MainActivity : ComponentActivity() {
                                 initialIndex = startIdx,
                                 bottomNavPadding = 0.dp,
                                 showBackButton = true,
-                                onBack = { vm.closeShortsViewer() },
+                                onBack = handleViewerBack,
                                 onRetry = {},
                                 onLoadMore = { vm.loadMoreShorts() },
                                 onOpenChannel = { cid, title ->
@@ -668,15 +688,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (!isInPictureInPictureMode) {
+            wasInPipSession = false
+            pipExitedAtMs = 0L
+        }
+    }
+
     override fun onStop() {
         super.onStop()
         val mode = vm.prefs.state.value.backgroundPlayMode
-        val dismissedFromPip = wasInPipSession && !isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-        if ((mode == BackgroundPlayMode.OFF || dismissedFromPip) && !isInPictureInPictureMode && !isChangingConfigurations) {
-            vm.playerController.exoPlayer?.playWhenReady = false
+        val activityStopped = !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        val recentPipExit = pipExitedAtMs > 0L && (System.currentTimeMillis() - pipExitedAtMs) < 2500L
+        val dismissedFromPip = (wasInPipSession || recentPipExit) && activityStopped
+        if ((mode == BackgroundPlayMode.OFF || dismissedFromPip) && !isChangingConfigurations) {
+            vm.playerController.pausePlayback(stopService = true)
         }
-        if (!isInPictureInPictureMode) {
+        if (!isInPictureInPictureMode && activityStopped) {
             wasInPipSession = false
+            pipExitedAtMs = 0L
         }
     }
 
@@ -687,14 +718,24 @@ class MainActivity : ComponentActivity() {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         if (isInPictureInPictureMode) {
             wasInPipSession = true
+            pipExitedAtMs = 0L
         }
         vm.playerController.setInPip(isInPictureInPictureMode)
         if (!isInPictureInPictureMode) {
-            val cur = vm.playerController.state.value.currentVideo
-            if (cur?.isShorts != true) {
-                // Clicking the normal video PiP window restores in portrait default mode
-                setFullscreenMode(false)
-                vm.playerController.setMiniPlayer(false)
+            pipExitedAtMs = System.currentTimeMillis()
+            val closedInBackground = !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            if (closedInBackground) {
+                wasInPipSession = false
+                pipExitedAtMs = 0L
+                vm.playerController.pausePlayback(stopService = true)
+            } else {
+                // Keep pipExitedAtMs active briefly until onResume() or onStop() clarifies expand vs PiP X-dismiss
+                val cur = vm.playerController.state.value.currentVideo
+                if (cur?.isShorts != true) {
+                    // Clicking the normal video PiP window restores in portrait default mode
+                    setFullscreenMode(false)
+                    vm.playerController.setMiniPlayer(false)
+                }
             }
         }
     }
@@ -810,7 +851,13 @@ class MainActivity : ComponentActivity() {
             val title = intent.getStringExtra(UploadNotificationManager.EXTRA_VIDEO_TITLE) ?: "Loading…"
             val author = intent.getStringExtra(UploadNotificationManager.EXTRA_VIDEO_AUTHOR)
             val thumb = intent.getStringExtra(UploadNotificationManager.EXTRA_VIDEO_THUMB)
-            vm.playerController.playVideo(createVideoStub(notifVideoId, title, author, thumb))
+            val isShortNotif = intent.getBooleanExtra(UploadNotificationManager.EXTRA_IS_SHORTS, false)
+            val stubItem = createVideoStub(notifVideoId, title, author, thumb).copy(isShorts = isShortNotif)
+            if (isShortNotif) {
+                vm.openShortsViewer(listOf(stubItem), 0)
+            } else {
+                vm.playerController.playVideo(stubItem)
+            }
             vm.refreshNotifications(markRead = true)
             return
         }

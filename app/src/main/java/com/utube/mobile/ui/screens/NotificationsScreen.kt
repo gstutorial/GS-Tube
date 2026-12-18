@@ -164,7 +164,8 @@ fun NotificationsScreen(
                             channelId = v.channelId,
                             thumbnailUrl = v.thumbnailUrl,
                             timestampMs = now - ((idx + 1) * 3_600_000L),
-                            isRead = true
+                            isRead = true,
+                            isShorts = v.isShorts
                         ),
                         subtitleText = "Uploaded: ${v.title}",
                         bucket = bucket,
@@ -381,7 +382,7 @@ fun NotificationsScreen(
                                     override fun getCardImageUrl(): String? = n.thumbnailUrl
                                     override fun getChannelId(): String? = n.channelId
                                 }
-                                onPlayNotificationVideo(VideoCardItem.from(stub))
+                                onPlayNotificationVideo(VideoCardItem.from(stub).copy(isShorts = n.isShorts))
                             },
                             onOpenChannel = {
                                 entry.item.channelId?.takeIf { it.isNotBlank() }?.let { cid ->

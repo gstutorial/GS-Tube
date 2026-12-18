@@ -144,6 +144,7 @@ class UTubeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _activeShortsViewer = MutableStateFlow<Pair<List<VideoCardItem>, Int>?>(null)
     val activeShortsViewer: StateFlow<Pair<List<VideoCardItem>, Int>?> = _activeShortsViewer.asStateFlow()
+    private var preFilterViewerState: Pair<List<VideoCardItem>, Int>? = null
 
     private val _search = MutableStateFlow(SearchUiState())
     val search: StateFlow<SearchUiState> = _search.asStateFlow()
@@ -379,6 +380,7 @@ class UTubeViewModel(application: Application) : AndroidViewModel(application) {
     fun selectShortsFilter(filter: ShortsFeedFilter) {
         if (filter == ShortsFeedFilter.TRENDING) {
             shortsFilterJob?.cancel()
+            preFilterViewerState = null
             _activeShortsViewer.value = null
             playerController.stopAndClose()
             _shortsFilter.value = ShortsFeedFilter.TRENDING
@@ -401,6 +403,9 @@ class UTubeViewModel(application: Application) : AndroidViewModel(application) {
             }
             return
         }
+        if (_activeShortsViewer.value != null && filter != ShortsFeedFilter.ALL && preFilterViewerState == null) {
+            preFilterViewerState = _activeShortsViewer.value
+        }
         if (_shortsFilter.value == filter && _shorts.value.isNotEmpty()) return
         if (_shortsFilter.value != ShortsFeedFilter.TRENDING && _shorts.value.isNotEmpty()) {
             shortsFilterCache[_shortsFilter.value] = _shorts.value
@@ -409,6 +414,17 @@ class UTubeViewModel(application: Application) : AndroidViewModel(application) {
         _shortsFilter.value = filter
         shortsFallbackCursor = 0
         isLoadingMoreShorts = false
+
+        if (filter == ShortsFeedFilter.ALL && _activeShortsViewer.value != null) {
+            val restored = preFilterViewerState
+            preFilterViewerState = null
+            if (restored != null) {
+                _activeShortsViewer.value = restored
+                shortsFilterCache[ShortsFeedFilter.ALL]?.let { _shorts.value = it }
+                _shortsLoading.value = false
+                return
+            }
+        }
 
         val cached = shortsFilterCache[filter]
         if (!cached.isNullOrEmpty()) {
@@ -584,6 +600,10 @@ class UTubeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openShortsViewer(items: List<VideoCardItem>, startIndex: Int) {
         if (items.isEmpty()) return
+        preFilterViewerState = null
+        if (_shortsFilter.value != ShortsFeedFilter.TRENDING && _shortsFilter.value != ShortsFeedFilter.ALL) {
+            _shortsFilter.value = ShortsFeedFilter.ALL
+        }
         val normalizedBase = items.map { it.copy(isShorts = true) }
         val extraFeed = if (normalizedBase.size <= 15 && _shorts.value.isNotEmpty()) {
             _shorts.value.map { it.copy(isShorts = true) }
@@ -600,7 +620,12 @@ class UTubeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun closeShortsViewer() {
+        preFilterViewerState = null
         _activeShortsViewer.value = null
+        if (_shortsFilter.value != ShortsFeedFilter.TRENDING && _shortsFilter.value != ShortsFeedFilter.ALL) {
+            _shortsFilter.value = ShortsFeedFilter.ALL
+            shortsFilterCache[ShortsFeedFilter.ALL]?.let { _shorts.value = it }
+        }
         playerController.stopAndClose()
     }
 

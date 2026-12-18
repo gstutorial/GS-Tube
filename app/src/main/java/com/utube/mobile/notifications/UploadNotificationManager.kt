@@ -31,7 +31,8 @@ data class UploadNotificationItem(
     val channelId: String?,
     val thumbnailUrl: String?,
     val timestampMs: Long,
-    val isRead: Boolean = false
+    val isRead: Boolean = false,
+    val isShorts: Boolean = false
 )
 
 object UploadNotificationManager {
@@ -40,6 +41,7 @@ object UploadNotificationManager {
     const val EXTRA_VIDEO_TITLE = "extra_open_video_title"
     const val EXTRA_VIDEO_AUTHOR = "extra_open_video_author"
     const val EXTRA_VIDEO_THUMB = "extra_open_video_thumb"
+    const val EXTRA_IS_SHORTS = "extra_open_is_shorts"
 
     private const val PREFS_NAME = "utube_upload_notifications"
     private const val KEY_SEEN_IDS = "seen_ids"
@@ -277,7 +279,8 @@ object UploadNotificationManager {
                     channelId = obj.optString("channelId").takeIf { it.isNotBlank() },
                     thumbnailUrl = obj.optString("thumbnailUrl").takeIf { it.isNotBlank() },
                     timestampMs = obj.optLong("timestampMs", System.currentTimeMillis()),
-                    isRead = obj.optBoolean("isRead", false)
+                    isRead = obj.optBoolean("isRead", false),
+                    isShorts = obj.optBoolean("isShorts", false)
                 )
             }
         }.getOrDefault(emptyList())
@@ -342,12 +345,25 @@ object UploadNotificationManager {
         val content = service.contentService
         val localChannels = getLocalSubscribedChannels(context)
 
-        // Subscribed channels ONLY — never fall back to Home feed
+        // Subscribed channels ONLY — include both Videos & Shorts via Subscriptions, RSS, and Channel shelves
         val subscribedItems = mutableListOf<MediaItem>()
+        val signedChannelIds = mutableListOf<String>()
         if (service.signInService.isSigned) {
             runCatching {
                 content.subscriptions?.mediaItems?.filterNotNull().orEmpty()
             }.getOrNull()?.let { subscribedItems.addAll(it) }
+
+            // Poll top channels with recent activity (covers newly uploaded Shorts that TV subscriptions grid may omit)
+            runCatching {
+                content.subscribedChannelsByNewContent?.mediaItems?.filterNotNull().orEmpty()
+            }.getOrNull()?.forEach { ch ->
+                val cid = ch.channelId?.takeIf { it.isNotBlank() } ?: return@forEach
+                val chTitle = ch.title ?: ch.author
+                rememberChannelAuthor(context, cid, chTitle)
+                if (!isChannelMuted(context, cid, chTitle) && signedChannelIds.size < 18) {
+                    signedChannelIds.add(cid)
+                }
+            }
         }
         val localToPoll = localChannels
             .filter { ch ->
@@ -355,15 +371,29 @@ object UploadNotificationManager {
                 !cid.isNullOrBlank() && !isChannelMuted(context, cid, ch.title)
             }
             .take(12)
-        localToPoll.forEach { ch ->
-            val cid = ch.channelId ?: return@forEach
+
+        val allChannelIds = (localToPoll.mapNotNull { it.channelId } + signedChannelIds).distinct().take(24)
+        if (allChannelIds.isNotEmpty()) {
+            // YouTube channel Atom RSS includes all latest uploads (both regular videos and Shorts) immediately
+            runCatching {
+                content.getRssFeed(*allChannelIds.toTypedArray())?.mediaItems?.filterNotNull().orEmpty()
+            }.getOrNull()?.let { rssItems ->
+                subscribedItems.addAll(rssItems)
+            }
+        }
+
+        val shelvesToPoll = (localToPoll.mapNotNull { it.channelId } + signedChannelIds.take(8)).distinct().take(12)
+        shelvesToPoll.forEach { cid ->
             runCatching {
                 val groups = content.getChannelObserve(cid).blockingFirst().orEmpty()
-                val vids = groups.firstOrNull()?.mediaItems?.filterNotNull().orEmpty()
-                    .filter { !it.videoId.isNullOrBlank() }
-                    .take(5)
+                // Scan ALL shelves/groups (not just firstOrNull) so channel Shorts shelves are included
+                val vids = groups.flatMap { g ->
+                    g?.mediaItems?.filterNotNull().orEmpty()
+                        .filter { !it.videoId.isNullOrBlank() }
+                        .take(6)
+                }
                 vids.forEach { m ->
-                    rememberChannelAuthor(context, cid, m.author ?: ch.title)
+                    rememberChannelAuthor(context, cid, m.author)
                     subscribedItems.add(m)
                 }
             }
@@ -408,6 +438,9 @@ object UploadNotificationManager {
             val vid = m.videoId ?: return@forEach
             seen.add(vid)
             val thumb = normalizeThumb(m.cardImageUrl)
+            val isShortItem = VideoCardItem.from(m).isShorts ||
+                m.durationMs in 1L..185_000L ||
+                m.title.orEmpty().contains("#shorts", ignoreCase = true)
             val item = UploadNotificationItem(
                 videoId = vid,
                 title = m.title.orEmpty(),
@@ -415,7 +448,8 @@ object UploadNotificationManager {
                 channelId = m.channelId,
                 thumbnailUrl = thumb,
                 timestampMs = System.currentTimeMillis(),
-                isRead = false
+                isRead = false,
+                isShorts = isShortItem
             )
             history.removeAll { it.videoId == vid }
             history.add(0, item)
@@ -446,6 +480,7 @@ object UploadNotificationManager {
             putExtra(EXTRA_VIDEO_TITLE, item.title)
             putExtra(EXTRA_VIDEO_AUTHOR, item.channelTitle)
             putExtra(EXTRA_VIDEO_THUMB, item.thumbnailUrl)
+            putExtra(EXTRA_IS_SHORTS, item.isShorts)
         }
 
         val pendingIntent = PendingIntent.getActivity(
@@ -512,6 +547,7 @@ object UploadNotificationManager {
                     put("thumbnailUrl", item.thumbnailUrl ?: "")
                     put("timestampMs", item.timestampMs)
                     put("isRead", item.isRead)
+                    put("isShorts", item.isShorts)
                 }
             )
         }

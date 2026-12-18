@@ -526,32 +526,42 @@ fun ShortsFeedPager(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Box {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
+                                            Surface(
+                                                color = if (isCurrent && (userPaused || showFilterDropdown)) Color.White.copy(alpha = 0.22f) else Color.Transparent,
+                                                shape = RoundedCornerShape(10.dp),
                                                 modifier = Modifier
-                                                    .clip(RoundedCornerShape(6.dp))
-                                                    .clickable { showFilterDropdown = true }
-                                                    .padding(vertical = 1.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .clickable { showFilterDropdown = !showFilterDropdown }
                                             ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(7.dp)
-                                                        .clip(CircleShape)
-                                                        .background(Color(0xFFFF0033))
-                                                )
-                                                Spacer(Modifier.width(4.dp))
-                                                Text(
-                                                    text = listOfNotNull("LIVE", details?.likeCount?.let { "👍 $it" }).joinToString("  •  "),
-                                                    color = Color.White.copy(alpha = 0.88f),
-                                                    fontSize = 11.5.sp,
-                                                    maxLines = 1
-                                                )
-                                                Icon(
-                                                    imageVector = Icons.Default.KeyboardArrowDown,
-                                                    contentDescription = "Choose Shorts feed",
-                                                    tint = Color.White.copy(alpha = 0.88f),
-                                                    modifier = Modifier.size(16.dp)
-                                                )
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier.padding(
+                                                        horizontal = if (isCurrent && (userPaused || showFilterDropdown)) 7.dp else 2.dp,
+                                                        vertical = 2.dp
+                                                    )
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(7.dp)
+                                                            .clip(CircleShape)
+                                                            .background(Color(0xFFFF0033))
+                                                    )
+                                                    Spacer(Modifier.width(4.dp))
+                                                    Text(
+                                                        text = listOfNotNull("LIVE", details?.likeCount?.let { "👍 $it" }).joinToString("  •  "),
+                                                        color = Color.White.copy(alpha = 0.92f),
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = if (userPaused) FontWeight.SemiBold else FontWeight.Normal,
+                                                        maxLines = 1
+                                                    )
+                                                    Spacer(Modifier.width(2.dp))
+                                                    Icon(
+                                                        imageVector = Icons.Default.KeyboardArrowDown,
+                                                        contentDescription = "Choose Shorts feed",
+                                                        tint = Color.White.copy(alpha = 0.92f),
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }

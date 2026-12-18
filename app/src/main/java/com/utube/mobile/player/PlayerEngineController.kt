@@ -745,6 +745,15 @@ class PlayerEngineController(
         p.playWhenReady = !p.playWhenReady
     }
 
+    fun pausePlayback(stopService: Boolean = false) {
+        saveCurrentWatchProgress(persistToDisk = true)
+        player?.playWhenReady = false
+        _state.value = _state.value.copy(isPlaying = false, isBuffering = false)
+        if (stopService) {
+            appContext.stopService(Intent(appContext, MediaPlaybackService::class.java))
+        }
+    }
+
     fun seekTo(positionMs: Long) {
         val p = player ?: return
         val clamped = positionMs.coerceIn(0L, p.duration.coerceAtLeast(0L))

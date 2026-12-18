@@ -115,6 +115,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -193,8 +194,7 @@ fun WatchPlayerOverlay(
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val minimizeThresholdPx = with(density) { 88.dp.toPx() }
-    val collapseDistancePx = with(density) { 520.dp.toPx() }
+    val minimizeThresholdPx = with(density) { 82.dp.toPx() }
     val fullscreenSwipeThresholdPx = with(density) { 72.dp.toPx() }
 
     LaunchedEffect(controlsVisible, state.isPlaying) {
@@ -204,47 +204,76 @@ fun WatchPlayerOverlay(
         }
     }
 
-    val currentDragY = if (state.isInPip) 0f else if (isDraggingCollapse) liveDragY.coerceAtLeast(0f) else dragAnim.value.coerceAtLeast(0f)
-    val dragProgress = (currentDragY / collapseDistancePx).coerceIn(0f, 1f)
-    val dragScale = (1f - dragProgress * 0.56f).coerceIn(0.42f, 1f)
-    val dragTranslateX = dragProgress * with(density) { 105.dp.toPx() }
-    val dragTranslateY = currentDragY * 0.92f
-    val belowVideoAlpha = (1f - dragProgress * 2.5f).coerceIn(0f, 1f)
-    val overlayBgAlpha = (1f - dragProgress * 1.4f).coerceIn(0f, 1f)
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val screenWPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        val screenHPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        val miniWPx = with(density) { 186.dp.toPx() }
+        val miniHPx = miniWPx * 9f / 16f
+        val miniMarginEndPx = with(density) { 12.dp.toPx() }
+        val miniBottomOffsetPx = with(density) { 66.dp.toPx() }
+        val targetMiniX = (screenWPx - miniMarginEndPx - miniWPx).coerceAtLeast(0f)
+        val targetMiniY = (screenHPx - miniBottomOffsetPx - miniHPx).coerceAtLeast(0f)
+        val collapseDistancePx = targetMiniY.coerceAtLeast(with(density) { 320.dp.toPx() })
+        val miniTargetScale = (miniWPx / screenWPx).coerceIn(0.24f, 0.72f)
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Color.Black.copy(alpha = if (currentDragY > 0f) (overlayBgAlpha * 0.65f) else 0f)
-            )
-    ) {
-    Surface(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                transformOrigin = TransformOrigin(0.5f, 0.2f)
-                translationX = dragTranslateX
-                translationY = dragTranslateY
-                scaleX = dragScale
-                scaleY = dragScale
-                clip = dragProgress > 0.01f
-                shape = RoundedCornerShape((dragProgress * 28f).dp)
-            },
-        color = if (state.isFullscreen || state.isInPip) Color.Black else MaterialTheme.colorScheme.background,
-        contentColor = if (state.isFullscreen || state.isInPip) Color.White else MaterialTheme.colorScheme.onBackground
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            val videoBoxModifier = if (state.isFullscreen || state.isInPip) {
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-            } else {
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .background(Color.Black)
+        val currentDragY = if (state.isInPip || state.isFullscreen) 0f
+        else if (isDraggingCollapse) liveDragY.coerceAtLeast(0f)
+        else dragAnim.value.coerceAtLeast(0f)
+        val dragProgress = (currentDragY / collapseDistancePx).coerceIn(0f, 1f)
+        val videoScale = 1f + (miniTargetScale - 1f) * dragProgress
+        val dragTranslateX = targetMiniX * dragProgress
+        val dragTranslateY = targetMiniY * dragProgress
+        val belowVideoAlpha = (1f - dragProgress * 2.15f).coerceIn(0f, 1f)
+        val controlsDragAlpha = (1f - dragProgress * 4.5f).coerceIn(0f, 1f)
+        val overlayBgAlpha = (1f - dragProgress * 1.4f).coerceIn(0f, 1f)
+
+        val triggerAnimatedMinimize: () -> Unit = {
+            if (!state.isFullscreen && !state.isInPip) {
+                scope.launch {
+                    val startVal = if (isDraggingCollapse) liveDragY.coerceAtLeast(0f) else dragAnim.value.coerceAtLeast(0f)
+                    isDraggingCollapse = false
+                    liveDragY = 0f
+                    dragAnim.snapTo(startVal)
+                    dragAnim.animateTo(
+                        targetValue = collapseDistancePx,
+                        animationSpec = tween(210, easing = FastOutSlowInEasing)
+                    )
+                    vm.playerController.setMiniPlayer(true)
+                    dragAnim.snapTo(0f)
+                }
             }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    if (state.isFullscreen || state.isInPip) Color.Black
+                    else if (dragProgress > 0.005f) Color.Black.copy(alpha = overlayBgAlpha * 0.36f)
+                    else Color.Transparent
+                )
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                val videoBoxModifier = if (state.isFullscreen || state.isInPip) {
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black)
+                } else {
+                    Modifier
+                        .zIndex(2f)
+                        .graphicsLayer {
+                            transformOrigin = TransformOrigin(0f, 0f)
+                            translationX = dragTranslateX
+                            translationY = dragTranslateY
+                            scaleX = videoScale
+                            scaleY = videoScale
+                            clip = dragProgress > 0.004f
+                            shape = RoundedCornerShape(((12f / videoScale) * dragProgress).dp)
+                        }
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f)
+                        .background(Color.Black)
+                }
 
             val viewConfig = LocalViewConfiguration.current
             var lastTapTime by remember { mutableStateOf(0L) }
@@ -313,12 +342,12 @@ fun WatchPlayerOverlay(
                                     val releasedY = liveDragY
                                     isDraggingCollapse = false
                                     liveDragY = 0f
-                                    if (accumY > minimizeThresholdPx || (accumY > 24f && velY > 850f)) {
+                                    if (accumY > minimizeThresholdPx || (accumY > 24f && velY > 750f)) {
                                         scope.launch {
                                             dragAnim.snapTo(releasedY)
                                             dragAnim.animateTo(
                                                 targetValue = collapseDistancePx,
-                                                animationSpec = tween(155, easing = FastOutSlowInEasing)
+                                                animationSpec = tween(190, easing = FastOutSlowInEasing)
                                             )
                                             vm.playerController.setMiniPlayer(true)
                                             dragAnim.snapTo(0f)
@@ -566,10 +595,12 @@ fun WatchPlayerOverlay(
                 }
 
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = controlsVisible && !isScreenLocked && !state.isInPip,
+                    visible = controlsVisible && !isScreenLocked && !state.isInPip && controlsDragAlpha > 0.05f,
                     enter = fadeIn(),
                     exit = fadeOut(),
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = controlsDragAlpha }
                 ) {
                     Box(
                         modifier = Modifier
@@ -587,7 +618,7 @@ fun WatchPlayerOverlay(
                                 if (state.isFullscreen) {
                                     onToggleFullscreen(false)
                                 } else {
-                                    vm.playerController.setMiniPlayer(true)
+                                    triggerAnimatedMinimize()
                                 }
                             }) {
                                 Icon(
@@ -895,13 +926,21 @@ fun WatchPlayerOverlay(
 
             // Modern YouTube 2025/2026 Portrait Watch Page below the video (or docked Comments panel!)
             if (!state.isFullscreen && !state.isInPip) {
+                Surface(
+                    color = MaterialTheme.colorScheme.background,
+                    contentColor = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = belowVideoAlpha
+                            translationY = dragProgress * 28.dp.toPx()
+                        }
+                ) {
                 if (activeSheet == PlayerSheet.COMMENTS) {
                     Surface(
                         color = if (dark) Color(0xFF0F0F0F) else MaterialTheme.colorScheme.surface,
                         shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { alpha = belowVideoAlpha }
+                        modifier = Modifier.fillMaxSize()
                     ) {
                         YouTubeCommentsSheetContent(
                             vm = vm,
@@ -918,9 +957,7 @@ fun WatchPlayerOverlay(
                 val subPillText = if (dark) Color(0xFF0F0F0F) else Color.White
 
                 LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = belowVideoAlpha },
+                    modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
                     state.errorMessage?.let { err ->
@@ -1417,6 +1454,7 @@ fun WatchPlayerOverlay(
                             )
                         }
                     }
+                }
                 }
                 }
             }
