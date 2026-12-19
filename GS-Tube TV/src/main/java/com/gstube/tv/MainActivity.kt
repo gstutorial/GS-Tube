@@ -667,11 +667,11 @@ private fun GSTubeTvAppRoot(
                             .onPreviewKeyEvent { ev ->
                                 if (ev.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
                                 when (ev.nativeKeyEvent.keyCode) {
-                                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                    KeyEvent.KEYCODE_DPAD_LEFT -> {
                                         runCatching { laterFocus.requestFocus() }
                                         true
                                     }
-                                    KeyEvent.KEYCODE_DPAD_LEFT,
+                                    KeyEvent.KEYCODE_DPAD_RIGHT,
                                     KeyEvent.KEYCODE_DPAD_UP,
                                     KeyEvent.KEYCODE_DPAD_DOWN -> true
                                     else -> false
@@ -702,11 +702,11 @@ private fun GSTubeTvAppRoot(
                             .onPreviewKeyEvent { ev ->
                                 if (ev.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
                                 when (ev.nativeKeyEvent.keyCode) {
-                                    KeyEvent.KEYCODE_DPAD_LEFT -> {
+                                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
                                         runCatching { installFocus.requestFocus() }
                                         true
                                     }
-                                    KeyEvent.KEYCODE_DPAD_RIGHT,
+                                    KeyEvent.KEYCODE_DPAD_LEFT,
                                     KeyEvent.KEYCODE_DPAD_UP,
                                     KeyEvent.KEYCODE_DPAD_DOWN -> true
                                     else -> false
