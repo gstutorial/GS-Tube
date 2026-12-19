@@ -4,7 +4,7 @@
 
 # GS Tube (`GS-Tube` / `gstube`)
 
-**A touch-first, Material 3 Android smartphone video client built by Gobind Sharma on top of the SmartTube (`MediaServiceCore`) engine — official repository: [`github.com/gstutorial/GS-Tube`](https://github.com/gstutorial/GS-Tube).**
+**A touch-first Android smartphone client (`GS Tube`) and Leanback D-Pad Android TV client (`GS Tube TV`) built by Gobind Sharma on top of the SmartTube (`MediaServiceCore`) engine — official repository: [`github.com/gstutorial/GS-Tube`](https://github.com/gstutorial/GS-Tube).**
 
 [![Latest Release](https://img.shields.io/github/v/release/gstutorial/GS-Tube?style=for-the-badge&color=FF0033&label=Latest%20Release)](https://github.com/gstutorial/GS-Tube/releases/latest)
 [![Sync & Build](https://img.shields.io/github/actions/workflow/status/gstutorial/GS-Tube/sync-and-release.yml?branch=main&style=for-the-badge&label=CI%20Sync%20%26%20Build)](https://github.com/gstutorial/GS-Tube/actions/workflows/sync-and-release.yml)
@@ -22,9 +22,9 @@
 
 - **Built by:** **Gobind Sharma**
 - **Core Streaming Engine:** [`yuliskov/SmartTube`](https://github.com/yuliskov/SmartTube) (`MediaServiceCore` + `exoplayer-amzn-2.10.6` with SABR/DASH/HLS)
-- **Package ID:** `com.gstube.mobile`
+- **Package IDs:** `com.gstube.mobile` (Mobile) · `com.gstube.tv` (Android TV)
 - **Privacy:** [Privacy Policy](PRIVACY.md) — zero developer telemetry, zero ad SDKs, on-device OAuth tokens only.
-- **Automated Updates:** Automated 6-hour upstream sync, OTA client config delivery, and in-app signed APK upgrade prompts via GitHub Actions.
+- **Automated Updates:** Automated 6-hour upstream sync, OTA client config delivery (`gs_remote_config.json`), and in-app signed APK upgrade popups for both Mobile (`update.json`) and TV (`update_tv.json`) via GitHub Actions.
 
 ---
 
@@ -46,10 +46,16 @@
 - **SponsorBlock, DeArrow & Return YouTube Dislike:** Integrated through `MediaServiceCore` and toggleable in Settings.
 - **Channel Upload Notifications:** Background polling via Android `WorkManager` ([`UploadNotificationWorker`](app/src/main/java/com/utube/mobile/notifications/UploadNotificationWorker.kt)) with per-channel notification bell toggles and boot rescheduling.
 
+### Android TV Experience (`GS-Tube TV/`)
+- **Profile Picker & GS Kids Mode:** Cold-start `Who's watching?` profile picker supporting multiple Google accounts plus customizable child profiles (`GS Kids`) with custom names, mascot avatars, and age tiers.
+- **TV-First Navigation & Playback:** Leanback D-Pad optimized sidebar (**Search** with TV QWERTY keyboard & Voice Search, **Home**, **Music** with auto-resume off & Up Next queue, **Kids**, **News** localized by Country & State, **Shorts**, **Subscriptions**, **Library**, **Live**, **Gaming**, **Podcasts**), high-quality ExoPlayer/SABR playback, infinite related rows, repeat modes, background audio, Picture-in-Picture, and local Wi-Fi phone media controls.
+
 ### Automated Upstream Sync & OTA Updates
-- **Layer 1 — Instant OTA Engine Config ([`RemoteConfigManager`](app/src/main/java/com/utube/mobile/engine/RemoteConfigManager.kt)):** Fetches [`gs_remote_config.json`](gs_remote_config.json) on startup (3-hour cache TTL) so routine YouTube InnerTube client version / API key updates roll out automatically without requiring an APK reinstall.
-- **Layer 2 — In-App Release Popup ([`UpdateManager`](app/src/main/java/com/utube/mobile/engine/UpdateManager.kt)):** Checks [`update.json`](update.json) automatically on startup whenever upstream SmartTube commits trigger a new signed `GSTube-release.apk` build on GitHub Releases, prompting users inside the app to update in one tap.
-- **CI/CD Sync Pipeline ([`sync-and-release.yml`](.github/workflows/sync-and-release.yml)):** Runs every 6 hours to fetch new `yuliskov/SmartTube` commits, update client config values, compile `:app:assembleRelease`, and publish a signed GitHub Release—or automatically open a GitHub Issue if an upstream API refactor breaks compilation.
+- **Layer 1 — Instant OTA Engine Config (`RemoteConfigManager`):** Mobile and TV fetch [`gs_remote_config.json`](gs_remote_config.json) on startup (3-hour cache TTL) so routine YouTube InnerTube client version / API key updates roll out automatically without requiring an APK reinstall.
+- **Layer 2 — In-App Release Popups (`UpdateManager`):**
+  - **Mobile (`update.json`):** Checks [`update.json`](update.json) automatically on startup whenever upstream SmartTube commits trigger a new signed `GSTube-arm64-v8a-release.apk` / `GSTube-release.apk` build on GitHub Releases.
+  - **Android TV (`update_tv.json`):** Checks [`update_tv.json`](update_tv.json) automatically on startup (ABI-aware `armeabi-v7a`, `arm64-v8a`, and universal `GSTubeTV-release.apk`) and shows a D-Pad focusable update popup on TV whenever SmartTube API or TV fixes ship.
+- **CI/CD Sync Pipeline ([`sync-and-release.yml`](.github/workflows/sync-and-release.yml)):** Runs every 6 hours to fetch new `yuliskov/SmartTube` commits recursively, update client config values, compile both `:app:assembleRelease` and `:gs-tube-tv:assembleRelease`, and publish a signed GitHub Release—or automatically open a GitHub Issue if an upstream API refactor breaks compilation.
 
 ---
 
@@ -65,14 +71,22 @@ GS-Tube/
 │       ├── notifications/                # UploadNotificationWorker, NotificationBootReceiver
 │       ├── player/                       # PlayerEngineController, ExoMediaFactory, SABR, MediaService
 │       └── ui/                           # Home, Shorts, WatchPlayerOverlay, Channel, Search, Settings
+├── GS-Tube TV/                           # Standalone GS Tube Android TV App (Compose + Leanback)
+│   └── src/main/java/com/gstube/tv/
+│       ├── MainActivity.kt               # TV navigation, Profile Picker, Update Popup, PiP & Search
+│       ├── GSTubeTvApplication.kt        # TV initialization & RemoteConfig bootstrap
+│       ├── engine/                       # TvRepository, UpdateManager, RemoteConfigManager, Prefs
+│       ├── player/                       # TvPlayerController, TvExoMediaFactory, MediaService, DIAL
+│       └── ui/                           # Browse, Shorts, WatchPlayer, Playlist/Channel, Settings
 ├── repos/
 │   └── SmartTube/                        # Unmodified upstream SmartTube git submodule (MIT License)
 │       ├── MediaServiceCore/             # youtubeapi & mediaserviceinterfaces (InnerTube, SponsorBlock, RYD)
 │       ├── SharedModules/                # sharedutils & appupdatechecker2
 │       └── exoplayer-amzn-2.10.6/        # Custom ExoPlayer with DASH, HLS, SABR, VP9, Opus, FFmpeg
 ├── .github/workflows/
-│   └── sync-and-release.yml              # 6-hour upstream SmartTube sync & signed release pipeline
-├── update.json                           # In-app update manifest consumed by :appupdatechecker2
+│   └── sync-and-release.yml              # 6-hour upstream SmartTube sync & dual Mobile + TV release CI
+├── update.json                           # Mobile in-app update manifest consumed by :appupdatechecker2
+├── update_tv.json                        # TV in-app update manifest consumed by :appupdatechecker2
 └── gs_remote_config.json                 # Lightweight OTA InnerTube client versions & key overrides
 ```
 
@@ -80,7 +94,9 @@ GS-Tube/
 
 ## Download & Installation
 
-1. Download the latest signed **`GSTube-arm64-v8a-release.apk`** (recommended for modern 64-bit Android smartphones) or **`GSTube-release.apk`** (universal multi-ABI) from [**GitHub Releases**](https://github.com/gstutorial/GS-Tube/releases/latest).
+1. Download from [**GitHub Releases**](https://github.com/gstutorial/GS-Tube/releases/latest):
+   - **Android Mobile:** **`GSTube-arm64-v8a-release.apk`** (recommended for modern 64-bit phones) or **`GSTube-release.apk`** (universal).
+   - **Android TV:** **`GSTubeTV-armeabi-v7a-release.apk`** (32-bit Android TVs/sticks), **`GSTubeTV-arm64-v8a-release.apk`** (64-bit Android TVs), or **`GSTubeTV-release.apk`** (universal).
 2. Allow **Install unknown apps** if prompted by Android and install the APK.
 3. Open **You -> Settings -> Sign in** once to link your YouTube account for personalized Home, Music, Shorts, and Subscription feeds.
 
@@ -95,8 +111,8 @@ cd GS-Tube
 # Build debug APK
 ./gradlew :app:assembleDebug
 
-# Build signed release APK
-./gradlew :app:assembleRelease
+# Build signed release APKs (Mobile + TV)
+./gradlew :app:assembleRelease :gs-tube-tv:assembleRelease
 ```
 
 ---

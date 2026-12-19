@@ -1,4 +1,4 @@
-name: Sync SmartTube & Release GS Tube
+name: Sync SmartTube & Release GS Tube (Mobile + TV)
 
 on:
   schedule:
@@ -13,6 +13,9 @@ on:
     branches: [ main ]
     paths:
       - 'app/**'
+      - 'GS-Tube TV/**'
+      - 'settings.gradle'
+      - 'build.gradle'
       - '.github/workflows/sync-and-release.yml'
 
 permissions:
@@ -27,7 +30,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
-          fetch-depth: 0
+          fetch-depth: 10
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up JDK 17
@@ -37,7 +40,7 @@ jobs:
           java-version: '17'
           cache: 'gradle'
 
-      - name: Check upstream yuliskov/SmartTube for new commits
+      - name: Check upstream yuliskov/SmartTube & changed modules
         id: upstream
         run: |
           cd repos/SmartTube
@@ -54,13 +57,28 @@ jobs:
           else
             echo "changed=false" >> $GITHUB_OUTPUT
           fi
+          cd ../..
 
-      - name: Sync Constants.kt client versions & compute next version
+          MOB_CHANGED=false
+          TV_CHANGED=false
+          if [ "${{ github.event_name }}" = "push" ]; then
+            CHANGED_FILES=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" 2>/dev/null || git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "")
+            if echo "$CHANGED_FILES" | grep -qE '^(app/|build\.gradle)'; then
+              MOB_CHANGED=true
+            fi
+            if echo "$CHANGED_FILES" | grep -qE '^(GS-Tube TV/|build\.gradle|settings\.gradle|\.github/workflows/sync-and-release\.yml)'; then
+              TV_CHANGED=true
+            fi
+          fi
+          echo "mob_changed=$MOB_CHANGED" >> $GITHUB_OUTPUT
+          echo "tv_changed=$TV_CHANGED" >> $GITHUB_OUTPUT
+
+      - name: Sync Constants.kt client versions & compute Mobile + TV release versions
         id: meta
         if: steps.upstream.outputs.changed == 'true' || github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         run: |
           python3 - <<'PY'
-          import json, re, pathlib
+          import json, os, re, pathlib
 
           const_path = pathlib.Path("repos/SmartTube/MediaServiceCore/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/innertube/utils/Constants.kt")
           txt = const_path.read_text(encoding="utf-8", errors="ignore")
@@ -80,15 +98,60 @@ jobs:
           }
           pathlib.Path("gs_remote_config.json").write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
 
-          upd_path = pathlib.Path("update.json")
-          upd = json.loads(upd_path.read_text(encoding="utf-8"))
-          max_vc = max((v.get("versionCode", 0) for k, v in upd.items() if isinstance(v, dict) and "versionCode" in v), default=0)
-          next_vc = max_vc + 1
-          next_vn = f"1.0.{next_vc - 1}"
+          upstream_changed = os.environ.get("UPSTREAM_CHANGED") == "true"
+          mob_changed = os.environ.get("MOB_CHANGED") == "true"
+          tv_changed = os.environ.get("TV_CHANGED") == "true"
+          force_rel = os.environ.get("FORCE_REL") == "true"
+
+          def max_ver(path):
+              data = json.loads(path.read_text(encoding="utf-8"))
+              best_vc, best_vn = 1, "1.0.0"
+              for k, v in data.items():
+                  if isinstance(v, dict) and "versionCode" in v and v["versionCode"] > best_vc:
+                      best_vc = int(v["versionCode"])
+                      best_vn = k
+              return best_vc, best_vn
+
+          cur_mob_vc, cur_mob_vn = max_ver(pathlib.Path("update.json"))
+          cur_tv_vc, cur_tv_vn = max_ver(pathlib.Path("update_tv.json"))
+
+          bump_mob = upstream_changed or mob_changed or force_rel
+          bump_tv = upstream_changed or tv_changed or force_rel
+
+          mob_vc = (cur_mob_vc + 1) if bump_mob else cur_mob_vc
+          mob_vn = f"1.0.{mob_vc - 1}" if bump_mob else cur_mob_vn
+
+          tv_vc = (cur_tv_vc + 1) if bump_tv else cur_tv_vc
+          tv_vn = f"1.0.{tv_vc - 1}" if bump_tv else cur_tv_vn
+
+          if bump_mob and bump_tv:
+              tag = f"v{mob_vn}-tv{tv_vn}"
+              rel_name = f"GS Tube v{mob_vn} & TV v{tv_vn}"
+          elif bump_mob:
+              tag = f"v{mob_vn}"
+              rel_name = f"GS Tube v{mob_vn}"
+          else:
+              tag = f"tv-v{tv_vn}"
+              rel_name = f"GS Tube TV v{tv_vn}"
+
           with open(pathlib.Path.home() / "ver.env", "w") as f:
-              f.write(f"NEXT_VC={next_vc}\nNEXT_VN={next_vn}\n")
+              f.write(
+                  f"BUMP_MOBILE={'true' if bump_mob else 'false'}\n"
+                  f"BUMP_TV={'true' if bump_tv else 'false'}\n"
+                  f"NEXT_VC={mob_vc}\n"
+                  f"NEXT_VN={mob_vn}\n"
+                  f"NEXT_TV_VC={tv_vc}\n"
+                  f"NEXT_TV_VN={tv_vn}\n"
+                  f"RELEASE_TAG={tag}\n"
+                  f"RELEASE_NAME={rel_name}\n"
+              )
           PY
           cat ~/ver.env >> $GITHUB_ENV
+        env:
+          UPSTREAM_CHANGED: ${{ steps.upstream.outputs.changed }}
+          MOB_CHANGED: ${{ steps.upstream.outputs.mob_changed }}
+          TV_CHANGED: ${{ steps.upstream.outputs.tv_changed }}
+          FORCE_REL: ${{ github.event_name == 'workflow_dispatch' && inputs.force_release == 'true' && 'true' || 'false' }}
 
       - name: Decode Release Signing Keystore
         if: env.NEXT_VC != ''
@@ -100,13 +163,15 @@ jobs:
           mkdir -p keystore
           printf "%s" "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" | tr -d '\n\r ' | base64 -d > keystore/gs-release.jks
 
-      - name: Build Signed Release APK
+      - name: Build Signed Mobile & TV Release APKs
         id: build_apk
         if: env.NEXT_VC != ''
         continue-on-error: true
         env:
           UTUBE_VERSION_CODE: ${{ env.NEXT_VC }}
           UTUBE_VERSION_NAME: ${{ env.NEXT_VN }}
+          GSTV_VERSION_CODE: ${{ env.NEXT_TV_VC }}
+          GSTV_VERSION_NAME: ${{ env.NEXT_TV_VN }}
           GITHUB_OWNER: ${{ github.repository_owner }}
           UTUBE_STORE_FILE: ../keystore/gs-release.jks
           UTUBE_STORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
@@ -114,7 +179,7 @@ jobs:
           UTUBE_KEY_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleRelease --console=plain
+          ./gradlew :app:assembleRelease :gs-tube-tv:assembleRelease --console=plain
 
       - name: Open issue if SmartTube API change broke compilation
         if: steps.build_apk.outcome == 'failure'
@@ -124,26 +189,27 @@ jobs:
             await github.rest.issues.create({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              title: `Upstream SmartTube sync failed compilation (${process.env.NEXT_VN})`,
-              body: `SmartTube updated to \`${{ steps.upstream.outputs.new_sha }}\`, and \`:app:assembleRelease\` failed to compile cleanly.\n\nNo broken APK was published to users. Inspect the [workflow run](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}) to adapt \`UTubeRepository.kt\`.`
+              title: `Upstream SmartTube sync failed compilation (Mobile ${process.env.NEXT_VN} / TV ${process.env.NEXT_TV_VN})`,
+              body: `SmartTube updated to \`${{ steps.upstream.outputs.new_sha }}\`, and \`:app:assembleRelease :gs-tube-tv:assembleRelease\` failed to compile cleanly.\n\nNo broken APK was published to Mobile or TV users. Inspect the [workflow run](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}) to adapt \`UTubeRepository.kt\` or \`TvRepository.kt\`.`
             });
 
       - name: Fail job safely when APK build failed
         if: steps.build_apk.outcome == 'failure'
         run: exit 1
 
-      - name: Update update.json, Commit Sync, and Publish GitHub Release
+      - name: Update update.json & update_tv.json, Commit Sync, and Stage APKs
         if: steps.build_apk.outcome == 'success'
         run: |
           cp "app/build/outputs/apk/release/app-arm64-v8a-release.apk" "GSTube-arm64-v8a-release.apk"
           cp "app/build/outputs/apk/release/app-universal-release.apk" "GSTube-release.apk"
+          cp "GS-Tube TV/build/outputs/apk/release/gs-tube-tv-armeabi-v7a-release.apk" "GSTubeTV-armeabi-v7a-release.apk"
+          cp "GS-Tube TV/build/outputs/apk/release/gs-tube-tv-arm64-v8a-release.apk" "GSTubeTV-arm64-v8a-release.apk"
+          cp "GS-Tube TV/build/outputs/apk/release/gs-tube-tv-universal-release.apk" "GSTubeTV-release.apk"
 
           python3 - <<'PY'
           import json, os, subprocess, pathlib
 
           repo = os.environ["GITHUB_REPOSITORY"]
-          vc = int(os.environ["NEXT_VC"])
-          vn = os.environ["NEXT_VN"]
           notes = ["Synced SmartTube engine & YouTube InnerTube API fixes"]
           if os.environ.get("UPSTREAM_CHANGED") == "true":
               log = subprocess.check_output(
@@ -152,23 +218,50 @@ jobs:
               ).strip().splitlines()
               notes.extend(log)
 
-          upd_path = pathlib.Path("update.json")
-          upd = json.loads(upd_path.read_text(encoding="utf-8"))
-          upd["package"] = {
-              "downloadUrl": f"https://github.com/{repo}/releases/latest/download/GSTube-arm64-v8a-release.apk"
-          }
-          new_upd = {"package": upd["package"], vn: {"versionCode": vc, "changelog": notes[:6]}}
-          for k, v in upd.items():
-              if k != "package" and isinstance(v, dict) and len(new_upd) < 7:
-                  new_upd[k] = v
-          upd_path.write_text(json.dumps(new_upd, indent=2) + "\n", encoding="utf-8")
+          if os.environ.get("BUMP_MOBILE") == "true":
+              vc = int(os.environ["NEXT_VC"])
+              vn = os.environ["NEXT_VN"]
+              upd_path = pathlib.Path("update.json")
+              upd = json.loads(upd_path.read_text(encoding="utf-8"))
+              pkg = {
+                  "downloadUrl": f"https://github.com/{repo}/releases/latest/download/GSTube-arm64-v8a-release.apk"
+              }
+              new_upd = {"package": pkg, vn: {"versionCode": vc, "changelog": notes[:6]}}
+              for k, v in upd.items():
+                  if k != "package" and isinstance(v, dict) and k != vn and len(new_upd) < 7:
+                      new_upd[k] = v
+              upd_path.write_text(json.dumps(new_upd, indent=2) + "\n", encoding="utf-8")
+
+          if os.environ.get("BUMP_TV") == "true":
+              tv_vc = int(os.environ["NEXT_TV_VC"])
+              tv_vn = os.environ["NEXT_TV_VN"]
+              tv_path = pathlib.Path("update_tv.json")
+              tv_upd = json.loads(tv_path.read_text(encoding="utf-8"))
+              tv_pkg = {
+                  "downloadUrlList_armeabi-v7a": [
+                      f"https://github.com/{repo}/releases/latest/download/GSTubeTV-armeabi-v7a-release.apk"
+                  ],
+                  "downloadUrlList_arm64-v8a": [
+                      f"https://github.com/{repo}/releases/latest/download/GSTubeTV-arm64-v8a-release.apk"
+                  ],
+                  "downloadUrl": f"https://github.com/{repo}/releases/latest/download/GSTubeTV-release.apk"
+              }
+              tv_notes = notes[:6] if os.environ.get("UPSTREAM_CHANGED") == "true" else [
+                  "Updated GS Tube TV player, SmartTube engine & personalized playback fixes",
+                  "Auto-synced release built by GitHub Actions"
+              ]
+              new_tv = {"package": tv_pkg, tv_vn: {"versionCode": tv_vc, "changelog": tv_notes}}
+              for k, v in tv_upd.items():
+                  if k != "package" and isinstance(v, dict) and k != tv_vn and len(new_tv) < 7:
+                      new_tv[k] = v
+              tv_path.write_text(json.dumps(new_tv, indent=2) + "\n", encoding="utf-8")
           PY
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add repos/SmartTube gs_remote_config.json update.json
+          git add repos/SmartTube gs_remote_config.json update.json update_tv.json
           if ! git diff --cached --quiet; then
-            git commit -m "chore: auto-sync SmartTube & release v${{ env.NEXT_VN }}"
+            git commit -m "chore: auto-sync SmartTube & release ${{ env.RELEASE_TAG }}"
             git push origin HEAD:main
           fi
         env:
@@ -178,9 +271,12 @@ jobs:
         if: steps.build_apk.outcome == 'success'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ env.NEXT_VN }}
-          name: GS Tube v${{ env.NEXT_VN }}
-          body: "Automated SmartTube engine sync & release APK (built by GitHub Actions)."
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: ${{ env.RELEASE_NAME }}
+          body: "Automated SmartTube engine sync & signed Mobile + Android TV release APKs (built by GitHub Actions)."
           files: |
             GSTube-arm64-v8a-release.apk
             GSTube-release.apk
+            GSTubeTV-armeabi-v7a-release.apk
+            GSTubeTV-arm64-v8a-release.apk
+            GSTubeTV-release.apk

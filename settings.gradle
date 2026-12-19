@@ -7,7 +7,8 @@ pluginManagement {
 }
 
 rootProject.name = "GS-Tube"
-include ':app'
+include ':app', ':gs-tube-tv'
+project(':gs-tube-tv').projectDir = new File(rootDir, 'GS-Tube TV')
 
 def rootDir = settingsDir
 

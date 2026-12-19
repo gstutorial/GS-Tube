@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.GSTubeTV" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@drawable/tv_launch_splash</item>
+        <item name="android:statusBarColor">#0F0F12</item>
+        <item name="android:navigationBarColor">#0F0F12</item>
+    </style>
+</resources>
