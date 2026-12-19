@@ -605,7 +605,7 @@ private fun GSTubeTvAppRoot(
             ProfileSplashOverlay(splash)
         }
 
-        if (updateState.showDialog && !playerState.isInPip) {
+        if (updateState.showDialog && !playerState.isInPip && profileSplash == null) {
             val installFocus = remember { FocusRequester() }
             val laterFocus = remember { FocusRequester() }
             LaunchedEffect(updateState.latestVersionName, updateState.showDialog) {

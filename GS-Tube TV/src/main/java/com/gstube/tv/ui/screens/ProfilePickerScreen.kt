@@ -1,12 +1,10 @@
 package com.gstube.tv.ui.screens
 
 import android.view.KeyEvent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -22,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -140,6 +139,7 @@ fun ProfilePickerScreen(
     var manageKidsTarget by remember { mutableStateOf<KidsProfileUi?>(null) }
     var addKidsParent by remember { mutableStateOf<AccountUi?>(null) }
     var editKidsTarget by remember { mutableStateOf<KidsProfileUi?>(null) }
+    var focusedIsKids by remember { mutableStateOf(false) }
 
     LaunchedEffect(accounts.size, kidsProfiles.size, pairingCode, manageTarget, manageKidsTarget, addKidsParent, editKidsTarget) {
         if (pairingCode != null) {
@@ -155,132 +155,161 @@ fun ProfilePickerScreen(
             .background(Color(0xFF0A0B0E)),
         contentAlignment = Alignment.Center
     ) {
-        // Soft studio ambient spotlight backdrop matching official YouTube TV
+        // Dynamic TV-aspect-ratio cropped background crossfading between Standard (crimson wave) and Kids (playful dark teal)
+        Crossfade(
+            targetState = focusedIsKids,
+            animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+            label = "pickerBackground"
+        ) { isKidsBg ->
+            Image(
+                painter = painterResource(
+                    id = if (isKidsBg) R.drawable.bg_profile_kids else R.drawable.bg_profile_standard
+                ),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.Center,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        // Soft studio vignette so foreground avatars & pills pop cleanly on every TV aspect ratio
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF282B36).copy(alpha = 0.55f),
-                            Color(0xFF15161C).copy(alpha = 0.85f),
-                            Color(0xFF08080A)
+                            Color(0x3308090D),
+                            Color(0x7A08090D),
+                            Color(0xB8050609)
                         ),
-                        radius = 1050f
-                    )
-                )
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0x18FF2D46),
-                            Color.Transparent,
-                            Color(0x33000000)
-                        )
+                        radius = 1200f
                     )
                 )
         )
         if (pairingCode == null && manageTarget == null && manageKidsTarget == null && addKidsParent == null && editKidsTarget == null) {
             Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 48.dp, vertical = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_gs_tube_badge),
-                    contentDescription = "GS Tube TV",
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                )
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text("GS Tube", color = TvColors.TextPrimary, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("Built by Gobind Sharma", color = TvColors.TextSecondary, fontSize = 11.sp)
-                }
-            }
-
-            Spacer(Modifier.height(28.dp))
-
-            Text(
-                text = "Who's watching?",
-                color = TvColors.TextPrimary,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Medium
-            )
-
-            Spacer(Modifier.height(42.dp))
-
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(28.dp),
-                verticalAlignment = Alignment.Top
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 48.dp, vertical = 26.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                itemsIndexed(accounts, key = { idx, acc -> "acc_${idx}_${acc.id}_${acc.email}" }) { idx, acc ->
-                    val isFirst = idx == 0
-                    ProfileAvatarTile(
-                        account = acc,
-                        modifier = if (isFirst) Modifier.focusRequester(firstFocus) else Modifier,
-                        onSelect = { onSelectAccount(acc.id) },
-                        onManage = { manageTarget = acc }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_gs_tube_badge),
+                        contentDescription = "GS Tube TV",
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(8.dp))
                     )
-                }
-
-                itemsIndexed(kidsProfiles.take(1), key = { idx, kid -> "kid_${idx}_${kid.id}" }) { _, kid ->
-                    KidsAvatarTile(
-                        profile = kid,
-                        parentName = accounts.firstOrNull { it.id == kid.parentAccountId }?.name,
-                        onSelect = { onSelectKidsProfile(kid) },
-                        onManage = { manageKidsTarget = kid }
-                    )
-                }
-
-                if (accounts.isNotEmpty() && kidsProfiles.isEmpty()) {
-                    item("add_kids_profile") {
-                        AddCircleTile(
-                            label = "Add Kids",
-                            icon = Icons.Default.ChildCare,
-                            accentBg = Color(0xFF1A3442),
-                            onClick = { addKidsParent = accounts.first() }
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Crossfade(
+                            targetState = focusedIsKids,
+                            animationSpec = tween(260),
+                            label = "pickerBrandTitle"
+                        ) { kidsTitle ->
+                            Text(
+                                text = if (kidsTitle) "GS Kids" else "GS Tube",
+                                color = Color.White,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            text = "Built by Gobind Sharma",
+                            color = Color(0xB3FFFFFF),
+                            fontSize = 10.sp
                         )
                     }
                 }
 
-                item("add_account") {
-                    AddCircleTile(
-                        label = "Add account",
-                        icon = Icons.Default.Add,
-                        accentBg = Color(0xFF28282C),
-                        modifier = if (accounts.isEmpty() && kidsProfiles.isEmpty()) Modifier.focusRequester(firstFocus) else Modifier,
-                        onClick = onStartAddAccount
+                Spacer(Modifier.height(44.dp))
+
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(26.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    itemsIndexed(accounts, key = { idx, acc -> "acc_${idx}_${acc.id}_${acc.email}" }) { idx, acc ->
+                        val isFirst = idx == 0
+                        ProfileAvatarTile(
+                            account = acc,
+                            modifier = if (isFirst) Modifier.focusRequester(firstFocus) else Modifier,
+                            onFocusChanged = { if (it) focusedIsKids = false },
+                            onSelect = { onSelectAccount(acc.id) },
+                            onManage = { manageTarget = acc }
+                        )
+                    }
+
+                    itemsIndexed(kidsProfiles.take(1), key = { idx, kid -> "kid_${idx}_${kid.id}" }) { _, kid ->
+                        KidsAvatarTile(
+                            profile = kid,
+                            parentName = accounts.firstOrNull { it.id == kid.parentAccountId }?.name,
+                            onFocusChanged = { if (it) focusedIsKids = true },
+                            onSelect = { onSelectKidsProfile(kid) },
+                            onManage = { manageKidsTarget = kid }
+                        )
+                    }
+
+                    if (accounts.isNotEmpty() && kidsProfiles.isEmpty()) {
+                        item("add_kids_profile") {
+                            AddCircleTile(
+                                label = "Add Kids",
+                                icon = Icons.Default.ChildCare,
+                                accentBg = Color(0xFF1A3442),
+                                onFocusChanged = { if (it) focusedIsKids = true },
+                                onClick = { addKidsParent = accounts.first() }
+                            )
+                        }
+                    }
+
+                    item("add_account") {
+                        AddCircleTile(
+                            label = "Add account",
+                            icon = Icons.Default.Add,
+                            accentBg = Color(0x6640424A),
+                            modifier = if (accounts.isEmpty() && kidsProfiles.isEmpty()) Modifier.focusRequester(firstFocus) else Modifier,
+                            onFocusChanged = { if (it) focusedIsKids = false },
+                            onClick = onStartAddAccount
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(24.dp))
+
+                var guestFocused by remember { mutableStateOf(false) }
+                val guestScale by animateFloatAsState(
+                    targetValue = if (guestFocused) 1.07f else 1.0f,
+                    animationSpec = spring(dampingRatio = 0.68f, stiffness = 360f),
+                    label = "guestScale"
+                )
+                Box(
+                    modifier = Modifier
+                        .scale(guestScale)
+                        .requiredHeightIn(min = 44.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(if (guestFocused) TvColors.FocusFill else Color(0x992A2B31))
+                        .border(
+                            width = if (guestFocused) 2.dp else 1.dp,
+                            color = if (guestFocused) Color.White else Color(0x33FFFFFF),
+                            shape = RoundedCornerShape(24.dp)
+                        )
+                        .tvClickable(onFocusChange = {
+                            guestFocused = it
+                            if (it) focusedIsKids = false
+                        }) { onWatchAsGuest() }
+                        .padding(horizontal = 28.dp, vertical = 11.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Watch as guest",
+                        color = if (guestFocused) Color(0xFF0F0F12) else Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
                     )
                 }
             }
-
-            Spacer(Modifier.height(44.dp))
-
-            var guestFocused by remember { mutableStateOf(false) }
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(if (guestFocused) TvColors.FocusFill else Color(0xFF252528))
-                    .border(2.dp, if (guestFocused) Color.White else Color.Transparent, RoundedCornerShape(24.dp))
-                    .tvClickable(onFocusChange = { guestFocused = it }) { onWatchAsGuest() }
-                    .padding(horizontal = 28.dp, vertical = 12.dp)
-            ) {
-                Text(
-                    text = "Watch as guest",
-                    color = if (guestFocused) TvColors.FocusText else TvColors.TextPrimary,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        }
         }
 
         // Device Code + QR Pairing Overlay
@@ -745,53 +774,81 @@ fun ProfilePickerScreen(
 
 @Composable
 fun ProfileSplashOverlay(splash: ProfileSplashState) {
-    val inf = rememberInfiniteTransition(label = "profileSplash")
-    val pulseScale by inf.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.07f,
-        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "pulseScale"
-    )
-    val glowAlpha by inf.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.65f,
-        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "glowAlpha"
-    )
-
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.radialGradient(
-                    colors = if (splash.isKids) {
-                        listOf(Color(0xFF0F2633), Color(0xFF0D1116), Color(0xFF090A0D))
-                    } else {
-                        listOf(Color(0xFF1B1B20), Color(0xFF111114), Color(0xFF0A0A0C))
-                    }
-                )
-            ),
-        contentAlignment = Alignment.Center
+            .background(Color(0xFF0A0A0C))
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // Matching official TV profile loading background (crimson wave for standard, playful teal for Kids)
+        Image(
+            painter = painterResource(
+                id = if (splash.isKids) R.drawable.bg_profile_kids else R.drawable.bg_profile_standard
+            ),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            Color(0xD80A0A0C),
+                            Color(0xB80A0A0C),
+                            Color(0x4D0A0A0C)
+                        )
+                    )
+                )
+        )
+
+        // Top-right GS Tube / GS Kids brand watermark matching official YouTube TV loading screen
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 30.dp, end = 42.dp)
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_gs_tube_badge),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(7.dp))
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = if (splash.isKids) "GS Kids" else "GS Tube",
+                color = Color.White,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        // Center-left avatar + rotating thin white arc + "Welcome <Name> / Getting your profile ready..."
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 176.dp, end = 64.dp)
+        ) {
             Box(contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier
-                        .size(164.dp)
-                        .scale(pulseScale)
-                        .alpha(glowAlpha)
-                        .clip(CircleShape)
-                        .border(4.dp, if (splash.isKids) Color(0xFF38BDF8) else TvColors.Red, CircleShape)
+                CircularProgressIndicator(
+                    color = Color.White,
+                    trackColor = Color(0x28FFFFFF),
+                    strokeWidth = 3.5.dp,
+                    modifier = Modifier.size(126.dp)
                 )
                 Box(
                     modifier = Modifier
-                        .size(136.dp)
+                        .size(106.dp)
                         .clip(CircleShape)
                         .background(Color(0xFF202026)),
                     contentAlignment = Alignment.Center
                 ) {
                     if (splash.isKids) {
-                        KidsProfileBadgeAvatar(avatarIndex = splash.kidsAvatarIndex, size = 136.dp, iconSize = 68.dp)
+                        KidsProfileBadgeAvatar(avatarIndex = splash.kidsAvatarIndex, size = 106.dp, iconSize = 54.dp)
                     } else if (!splash.avatarUrl.isNullOrBlank()) {
                         AsyncImage(
                             model = splash.avatarUrl,
@@ -800,30 +857,32 @@ fun ProfileSplashOverlay(splash: ProfileSplashState) {
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
-                        Icon(Icons.Default.Person, null, tint = Color.White, modifier = Modifier.size(60.dp))
+                        val initial = splash.name.trim().firstOrNull()?.uppercaseChar()?.toString()
+                        if (initial != null && splash.name != "Guest") {
+                            Text(initial, color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Medium)
+                        } else {
+                            Icon(Icons.Default.Person, null, tint = Color.White, modifier = Modifier.size(48.dp))
+                        }
                     }
                 }
             }
 
-            Spacer(Modifier.height(26.dp))
-            Text(
-                text = if (splash.isKids) "Welcome to GS Kids, ${splash.name}" else "Welcome, ${splash.name}",
-                color = Color.White,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(
-                    color = if (splash.isKids) Color(0xFF38BDF8) else TvColors.Red,
-                    strokeWidth = 3.dp,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(28.dp))
+
+            Column {
                 Text(
-                    text = if (splash.isKids) "Preparing kid-safe TV..." else "Loading your personalized feed...",
-                    color = TvColors.TextSecondary,
-                    fontSize = 15.sp
+                    text = if (splash.isKids) "Welcome to GS Kids, ${splash.name}" else "Welcome ${splash.name}",
+                    color = Color.White,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = if (splash.isKids) "Getting GS Kids ready..." else "Getting your profile ready...",
+                    color = Color(0xFFD4D4D8),
+                    fontSize = 16.sp
                 )
             }
         }
@@ -834,28 +893,36 @@ fun ProfileSplashOverlay(splash: ProfileSplashState) {
 private fun ProfileAvatarTile(
     account: AccountUi,
     modifier: Modifier = Modifier,
+    onFocusChanged: (Boolean) -> Unit = {},
     onSelect: () -> Unit,
     onManage: () -> Unit
 ) {
     var avatarFocused by remember { mutableStateOf(false) }
     var gearFocused by remember { mutableStateOf(false) }
     val activeHighlight = avatarFocused || gearFocused
-    val scale by animateFloatAsState(if (avatarFocused) 1.07f else 1.0f, label = "avatarScale")
+    val scale by animateFloatAsState(
+        targetValue = if (avatarFocused) 1.13f else if (gearFocused) 1.04f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 360f),
+        label = "avatarScale"
+    )
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(172.dp)
+        modifier = Modifier.width(168.dp)
     ) {
         Box(
             modifier = modifier
-                .size(144.dp)
+                .size(136.dp)
                 .scale(scale)
                 .clip(CircleShape)
                 .background(Color(0xFF1F7A8C))
                 .then(
                     if (avatarFocused) Modifier.border(4.dp, Color.White, CircleShape) else Modifier
                 )
-                .tvClickable(onFocusChange = { avatarFocused = it }) { onSelect() },
+                .tvClickable(onFocusChange = {
+                    avatarFocused = it
+                    onFocusChanged(it)
+                }) { onSelect() },
             contentAlignment = Alignment.Center
         ) {
             if (!account.avatarUrl.isNullOrBlank()) {
@@ -868,9 +935,9 @@ private fun ProfileAvatarTile(
             } else {
                 val initial = account.name.trim().firstOrNull()?.uppercaseChar()?.toString()
                 if (initial != null) {
-                    Text(initial, color = Color.White, fontSize = 54.sp, fontWeight = FontWeight.Medium)
+                    Text(initial, color = Color.White, fontSize = 52.sp, fontWeight = FontWeight.Medium)
                 } else {
-                    Icon(Icons.Default.Person, null, tint = Color.White, modifier = Modifier.size(60.dp))
+                    Icon(Icons.Default.Person, null, tint = Color.White, modifier = Modifier.size(56.dp))
                 }
             }
         }
@@ -879,7 +946,7 @@ private fun ProfileAvatarTile(
 
         Text(
             text = account.name.ifBlank { "YouTube User" },
-            color = if (activeHighlight) TvColors.TextPrimary else TvColors.TextPrimary.copy(alpha = 0.82f),
+            color = if (activeHighlight) Color.White else Color.White.copy(alpha = 0.85f),
             fontSize = 18.sp,
             fontWeight = if (activeHighlight) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
@@ -887,31 +954,34 @@ private fun ProfileAvatarTile(
             textAlign = TextAlign.Center
         )
 
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(2.dp))
         Text(
             text = account.email.ifBlank { "@account" },
-            color = TvColors.TextSecondary,
-            fontSize = 13.sp,
+            color = Color(0xCCFFFFFF),
+            fontSize = 12.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.alpha(if (activeHighlight && account.email.isNotBlank()) 1f else 0f)
         )
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
 
         Box(
             modifier = Modifier
                 .size(34.dp)
                 .alpha(if (activeHighlight) 1f else 0f)
                 .clip(CircleShape)
-                .background(if (gearFocused) TvColors.FocusFill else Color(0xFF232327))
-                .tvClickable(onFocusChange = { gearFocused = it }) { onManage() },
+                .background(if (gearFocused) TvColors.FocusFill else Color(0x66232327))
+                .tvClickable(onFocusChange = {
+                    gearFocused = it
+                    onFocusChanged(it)
+                }) { onManage() },
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 Icons.Default.Settings,
                 contentDescription = "Manage account",
-                tint = if (gearFocused) TvColors.FocusText else TvColors.TextSecondary,
+                tint = if (gearFocused) TvColors.FocusText else Color.White,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -922,62 +992,73 @@ private fun ProfileAvatarTile(
 private fun KidsAvatarTile(
     profile: KidsProfileUi,
     parentName: String?,
+    onFocusChanged: (Boolean) -> Unit = {},
     onSelect: () -> Unit,
     onManage: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
     var gearFocused by remember { mutableStateOf(false) }
     val active = focused || gearFocused
-    val scale by animateFloatAsState(if (focused) 1.07f else 1.0f, label = "kidScale")
+    val scale by animateFloatAsState(
+        targetValue = if (focused) 1.13f else if (gearFocused) 1.04f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 360f),
+        label = "kidScale"
+    )
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(172.dp)
+        modifier = Modifier.width(168.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(144.dp)
+                .size(136.dp)
                 .scale(scale)
                 .clip(CircleShape)
                 .then(if (focused) Modifier.border(4.dp, Color.White, CircleShape) else Modifier)
-                .tvClickable(onFocusChange = { focused = it }) { onSelect() },
+                .tvClickable(onFocusChange = {
+                    focused = it
+                    onFocusChanged(it)
+                }) { onSelect() },
             contentAlignment = Alignment.Center
         ) {
-            KidsProfileBadgeAvatar(avatarIndex = profile.avatarIndex, size = 144.dp, iconSize = 70.dp)
+            KidsProfileBadgeAvatar(avatarIndex = profile.avatarIndex, size = 136.dp, iconSize = 66.dp)
         }
         Spacer(Modifier.height(14.dp))
         Text(
             text = profile.name,
-            color = if (active) TvColors.TextPrimary else TvColors.TextPrimary.copy(alpha = 0.82f),
+            color = if (active) Color.White else Color.White.copy(alpha = 0.85f),
             fontSize = 18.sp,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(2.dp))
         Text(
             text = if (!parentName.isNullOrBlank()) "GS Kids • $parentName" else "GS Kids",
-            color = Color(0xFF38BDF8),
+            color = Color(0xFF7DD3FC),
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.alpha(if (active) 1f else 0.65f)
+            modifier = Modifier.alpha(if (active) 1f else 0.7f)
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Box(
             modifier = Modifier
                 .size(34.dp)
                 .alpha(if (active) 1f else 0f)
                 .clip(CircleShape)
-                .background(if (gearFocused) TvColors.FocusFill else Color(0xFF232327))
-                .tvClickable(onFocusChange = { gearFocused = it }) { onManage() },
+                .background(if (gearFocused) TvColors.FocusFill else Color(0x66232327))
+                .tvClickable(onFocusChange = {
+                    gearFocused = it
+                    onFocusChanged(it)
+                }) { onManage() },
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 Icons.Default.Settings,
                 contentDescription = "Manage Kids profile",
-                tint = if (gearFocused) TvColors.FocusText else TvColors.TextSecondary,
+                tint = if (gearFocused) TvColors.FocusText else Color.White,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -990,35 +1071,43 @@ private fun AddCircleTile(
     icon: ImageVector,
     accentBg: Color,
     modifier: Modifier = Modifier,
+    onFocusChanged: (Boolean) -> Unit = {},
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.07f else 1.0f, label = "addScale")
+    val scale by animateFloatAsState(
+        targetValue = if (focused) 1.13f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 360f),
+        label = "addScale"
+    )
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(172.dp)
+        modifier = Modifier.width(168.dp)
     ) {
         Box(
             modifier = modifier
-                .size(144.dp)
+                .size(136.dp)
                 .scale(scale)
                 .clip(CircleShape)
-                .background(if (focused) TvColors.FocusFill else accentBg)
-                .tvClickable(onFocusChange = { focused = it }) { onClick() },
+                .background(if (focused) Color.White else accentBg)
+                .tvClickable(onFocusChange = {
+                    focused = it
+                    onFocusChanged(it)
+                }) { onClick() },
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 icon,
                 contentDescription = label,
-                tint = if (focused) TvColors.FocusText else TvColors.TextPrimary,
-                modifier = Modifier.size(56.dp)
+                tint = if (focused) Color(0xFF0F0F12) else Color.White,
+                modifier = Modifier.size(54.dp)
             )
         }
         Spacer(Modifier.height(14.dp))
         Text(
             text = label,
-            color = if (focused) TvColors.TextPrimary else TvColors.TextSecondary,
+            color = if (focused) Color.White else Color.White.copy(alpha = 0.85f),
             fontSize = 18.sp,
             fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium
         )

@@ -4,6 +4,8 @@ import android.app.Application
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import coil.Coil
+import coil.request.ImageRequest
 import com.gstube.tv.engine.AccountUi
 import com.gstube.tv.engine.ChannelAvatarRepository
 import com.gstube.tv.engine.FeedShelf
@@ -289,13 +291,31 @@ class TvViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun awaitFeedReadyWithSplash(category: HomeCategory) {
         val startMs = System.currentTimeMillis()
-        withTimeoutOrNull(1_900L) {
-            while (_feeds.value[category]?.isLoading != false && _feeds.value[category]?.shelves.isNullOrEmpty()) {
-                delay(80L)
+        // Wait for Home/Kids shelves to finish loading before dismissing the welcome splash
+        // so the browse feed appears instantly without shimmer placeholders.
+        withTimeoutOrNull(5_500L) {
+            while (true) {
+                val cur = _feeds.value[category]
+                if (cur != null && !cur.isLoading && (cur.shelves.isNotEmpty() || cur.items.isNotEmpty())) {
+                    break
+                }
+                delay(70L)
             }
         }
+        val itemsToWarm = _feeds.value[category]?.shelves
+            ?.take(2)
+            ?.flatMap { it.items.take(4) }
+            .orEmpty()
+        if (itemsToWarm.isNotEmpty()) {
+            val loader = Coil.imageLoader(getApplication())
+            itemsToWarm.mapNotNull { it.thumbnailUrl?.takeIf { url -> url.isNotBlank() } }
+                .forEach { url ->
+                    loader.enqueue(ImageRequest.Builder(getApplication()).data(url).build())
+                }
+            delay(220L)
+        }
         val elapsed = System.currentTimeMillis() - startMs
-        if (elapsed < 650L) delay(650L - elapsed)
+        if (elapsed < 750L) delay(750L - elapsed)
         _profileSplash.value = null
     }
 
