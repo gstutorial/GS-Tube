@@ -8,6 +8,17 @@
     ],
     "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/latest/download/GSTubeTV-release.apk"
   },
+  "1.0.4": {
+    "versionCode": 5,
+    "changelog": [
+      "Synced SmartTube engine & YouTube InnerTube API fixes",
+      "03e17e3 feat(SABR): cumulative SABR fixes taken from electriceel fork; update MediaServiceCore; update SharedModules",
+      "f611787 fix: Keep loading channel uploads when Shorts are hidden (#6624); update MediaServiceCore",
+      "6b83416 fix(BackupAndRestoreManager): enable storage access on API 30+; update SharedModules",
+      "3099f6f chore: update MediaServiceCore",
+      "c056940 bump 32.99"
+    ]
+  },
   "1.0.3": {
     "versionCode": 4,
     "changelog": [
