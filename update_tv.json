@@ -8,6 +8,13 @@
     ],
     "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/latest/download/GSTubeTV-release.apk"
   },
+  "1.0.5": {
+    "versionCode": 6,
+    "changelog": [
+      "Updated GS Tube TV player, SmartTube engine & personalized playback fixes",
+      "Auto-synced release built by GitHub Actions"
+    ]
+  },
   "1.0.4": {
     "versionCode": 5,
     "changelog": [
