@@ -89,7 +89,7 @@ fun TvSidebar(
             return@LaunchedEffect
         }
         if (rawHasFocus) {
-            delay(80L)
+            delay(40L)
             if (rawHasFocus && !overlayActive) {
                 val wasOutside = !settledHasFocus
                 settledHasFocus = true
@@ -99,7 +99,7 @@ fun TvSidebar(
                 }
             }
         } else {
-            delay(65L)
+            delay(40L)
             settledHasFocus = false
             onSidebarFocusChange(false)
         }
@@ -181,6 +181,7 @@ fun TvSidebar(
                     section = sec,
                     isSelected = selectedSection == sec,
                     isExpanded = showLabels,
+                    hideSelectionPill = rawHasFocus || settledHasFocus,
                     autoSelectActive = settledHasFocus && !overlayActive,
                     isPriority = true,
                     itemHeight = 36.dp,
@@ -203,6 +204,7 @@ fun TvSidebar(
                     section = sec,
                     isSelected = selectedSection == sec,
                     isExpanded = showLabels,
+                    hideSelectionPill = rawHasFocus || settledHasFocus,
                     autoSelectActive = settledHasFocus && !overlayActive,
                     isPriority = false,
                     itemHeight = 32.dp,
@@ -221,6 +223,7 @@ fun TvSidebar(
                 section = TvSidebarSection.SETTINGS,
                 isSelected = selectedSection == TvSidebarSection.SETTINGS,
                 isExpanded = showLabels,
+                hideSelectionPill = rawHasFocus || settledHasFocus,
                 autoSelectActive = settledHasFocus && !overlayActive,
                 isPriority = false,
                 itemHeight = 36.dp,
@@ -240,6 +243,7 @@ private fun SidebarNavItem(
     section: TvSidebarSection,
     isSelected: Boolean,
     isExpanded: Boolean,
+    hideSelectionPill: Boolean,
     autoSelectActive: Boolean,
     isPriority: Boolean,
     itemHeight: Dp = 36.dp,
@@ -251,7 +255,7 @@ private fun SidebarNavItem(
 
     LaunchedEffect(focused, autoSelectActive) {
         if (focused && autoSelectActive && !isSelected) {
-            delay(130L)
+            delay(65L)
             if (focused && autoSelectActive && !isSelected) {
                 onAutoSelect()
             }
@@ -275,12 +279,12 @@ private fun SidebarNavItem(
 
     val bgColor = when {
         focused -> TvColors.FocusFill
-        isSelected && isExpanded -> Color(0x24FFFFFF)
+        isSelected && isExpanded && !hideSelectionPill -> Color(0x24FFFFFF)
         else -> Color.Transparent
     }
     val tint = when {
         focused -> TvColors.FocusText
-        isSelected -> Color.White
+        isSelected && !hideSelectionPill -> Color.White
         isPriority -> Color(0xFFDCDCE0)
         else -> TvColors.TextSecondary
     }

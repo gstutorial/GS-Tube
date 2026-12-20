@@ -53,7 +53,19 @@ data class TvSettingsState(
     val accountLandingSections: Map<Int, TvSidebarSection> = emptyMap(),
     val newsCountry: String = "",
     val newsState: String = "",
-    val dialRemoteEnabled: Boolean = true
+    val dialRemoteEnabled: Boolean = true,
+    val categoryAutoResume: Map<HomeCategory, Boolean> = defaultCategoryAutoResume()
+)
+
+fun defaultCategoryAutoResume(): Map<HomeCategory, Boolean> = mapOf(
+    HomeCategory.ALL to true,
+    HomeCategory.MUSIC to false,
+    HomeCategory.KIDS to false,
+    HomeCategory.NEWS to true,
+    HomeCategory.LIVE to true,
+    HomeCategory.GAMING to true,
+    HomeCategory.PODCASTS to true,
+    HomeCategory.SPORTS to true
 )
 
 class TvPreferences(context: Context) {
@@ -112,7 +124,8 @@ class TvPreferences(context: Context) {
             accountLandingSections = loadAccountLandingSections(),
             newsCountry = prefs.getString("news_country", "") ?: "",
             newsState = prefs.getString("news_state", "") ?: "",
-            dialRemoteEnabled = prefs.getBoolean("dial_remote_enabled", true)
+            dialRemoteEnabled = prefs.getBoolean("dial_remote_enabled", true),
+            categoryAutoResume = loadCategoryAutoResume()
         )
     }
 
@@ -485,6 +498,35 @@ class TvPreferences(context: Context) {
         if (defId != null && accounts.any { it.id == defId }) return defId
         if (accounts.any { it.id == kid.parentAccountId }) return kid.parentAccountId
         return accounts.firstOrNull()?.id ?: kid.parentAccountId
+    }
+
+    fun isAutoResumeEnabled(category: HomeCategory): Boolean =
+        _state.value.categoryAutoResume[category] ?: (category != HomeCategory.MUSIC && category != HomeCategory.KIDS)
+
+    fun setAutoResumeEnabled(category: HomeCategory, enabled: Boolean) {
+        val next = _state.value.categoryAutoResume.toMutableMap().apply {
+            put(category, enabled)
+        }.toMap()
+        saveCategoryAutoResume(next)
+        update { copy(categoryAutoResume = next) }
+    }
+
+    private fun loadCategoryAutoResume(): Map<HomeCategory, Boolean> {
+        val defaults = defaultCategoryAutoResume().toMutableMap()
+        val raw = prefs.getString("category_auto_resume_json", null) ?: return defaults
+        return runCatching {
+            val obj = JSONObject(raw)
+            HomeCategory.values().forEach { cat ->
+                if (obj.has(cat.name)) defaults[cat] = obj.optBoolean(cat.name, defaults[cat] ?: true)
+            }
+            defaults.toMap()
+        }.getOrDefault(defaults)
+    }
+
+    private fun saveCategoryAutoResume(map: Map<HomeCategory, Boolean>) {
+        val obj = JSONObject()
+        map.forEach { (k, v) -> obj.put(k.name, v) }
+        prefs.edit().putString("category_auto_resume_json", obj.toString()).apply()
     }
 
     fun getLandingSectionForAccount(accountId: Int?): TvSidebarSection {

@@ -447,8 +447,8 @@ class TvPlayerController(
                 discoveredAudioTracks = buildResult.audioTracks
 
                 val fmtDurMs = formatInfo.mediaDurationMs.takeIf { it > 0L } ?: cleanItem.durationMs
-                // Strict rule: Music section videos & Shorts NEVER auto-resume (always start at 0:00)
-                val resumeMs = if (cleanItem.isShorts || isMusicMode) 0L
+                val allowResume = !cleanItem.isShorts && prefs.isAutoResumeEnabled(contentCategory)
+                val resumeMs = if (!allowResume) 0L
                 else prefs.getResumePositionMs(videoId, fmtDurMs, cleanItem.percentWatched)
                 pendingResumeVideoId = if (resumeMs > 2_000L) videoId else null
                 pendingResumeSeekMs = resumeMs
@@ -976,8 +976,9 @@ class TvPlayerController(
 
                     val sec = pos / 1000L
                     val vid = _state.value.currentVideo?.videoId
-                    val isShortsOrMusic = _state.value.currentVideo?.isShorts == true || _state.value.isMusicMode
-                    if (!isShortsOrMusic && vid != null && p.playWhenReady && sec > 3L) {
+                    val allowResumeSave = _state.value.currentVideo?.isShorts != true &&
+                        prefs.isAutoResumeEnabled(_state.value.contentCategory)
+                    if (allowResumeSave && vid != null && p.playWhenReady && sec > 3L) {
                         if (lastLocalSaveSec < 0L || kotlin.math.abs(sec - lastLocalSaveSec) >= 5L) {
                             lastLocalSaveSec = sec
                             prefs.saveWatchProgress(vid, pos, dur, persistToDisk = (sec % 15L == 0L))
@@ -1002,7 +1003,7 @@ class TvPlayerController(
     private fun saveCurrentWatchProgress(persistToDisk: Boolean) {
         val cur = _state.value.currentVideo ?: return
         val vid = cur.videoId ?: return
-        if (cur.isShorts || _state.value.isMusicMode) return
+        if (cur.isShorts || !prefs.isAutoResumeEnabled(_state.value.contentCategory)) return
         val p = player ?: return
         val pos = p.currentPosition.coerceAtLeast(0L)
         val dur = p.duration.coerceAtLeast(_state.value.durationMs)

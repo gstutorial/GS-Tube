@@ -65,6 +65,7 @@ fun TvBrowseScreen(
     watchProgressMap: Map<String, Float>,
     newsCountry: String = "",
     newsState: String = "",
+    autoResumeEnabled: Boolean = true,
     suppressAutoFocus: Boolean = false,
     restoreFocusTrigger: Int = 0,
     onRefresh: () -> Unit,
@@ -151,26 +152,6 @@ fun TvBrowseScreen(
                         }
                     }
                 }
-            } else if (section == TvSidebarSection.MUSIC) {
-                item("music_banner") {
-                    Row(
-                        modifier = Modifier
-                            .padding(start = 24.dp, end = 28.dp, bottom = 14.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF1C1820))
-                            .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 16.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.MusicNote, null, tint = TvColors.Red, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            "High-Quality Music Mode • Tracks always start from 0:00 (Auto-resume off)",
-                            color = Color(0xFFE4E4E7),
-                            fontSize = 13.sp
-                        )
-                    }
-                }
             } else if (section == TvSidebarSection.NEWS) {
                 item("news_banner") {
                     var locFoc by remember { mutableStateOf(false) }
@@ -224,7 +205,7 @@ fun TvBrowseScreen(
                 }
                 TvShelfRow(
                     shelf = shelf,
-                    watchProgressMap = if (section == TvSidebarSection.MUSIC || section == TvSidebarSection.KIDS) emptyMap() else watchProgressMap,
+                    watchProgressMap = if (autoResumeEnabled) watchProgressMap else emptyMap(),
                     firstCardFocus = if (idx == 0) firstCardFocus else null,
                     rowListState = rState,
                     onCardFocused = onCardFocused,

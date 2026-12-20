@@ -696,8 +696,8 @@ class TvViewModel(app: Application) : AndroidViewModel(app) {
         }
         val isMusic = forceMusicMode ?: (inferredCategory == HomeCategory.MUSIC)
         val effectiveCat = if (isMusic) HomeCategory.MUSIC else if (forceMusicMode == false) HomeCategory.ALL else inferredCategory
-        if (item.isChannel && !item.channelId.isNullOrBlank()) {
-            openChannel(item.channelId, item.title, item.thumbnailUrl)
+        if (item.isChannel) {
+            openChannelCard(item)
             return
         }
         if (item.isPlaylist && !item.playlistId.isNullOrBlank()) {

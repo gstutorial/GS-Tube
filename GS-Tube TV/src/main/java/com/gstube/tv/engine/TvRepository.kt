@@ -852,13 +852,42 @@ class TvRepository(private val prefs: TvPreferences) {
             val shelves = mutableListOf<FeedShelf>()
             val seen = mutableSetOf<String>()
 
-            // Check if signed-in user already subscribed to News channels
-            val subNewsChannels = if (signed) {
-                loadSubscribedChannels().filter { ch ->
-                    val t = "${ch.title} ${ch.subtitle}".lowercase()
-                    listOf("news", "tv", "aaj tak", "ndtv", "abp", "ani", "wion", "cnn", "bbc", "republic", "zee", "times", "firstpost", "indiatv", "live", "headlines").any { t.contains(it) }
+            // Concurrently load signed-in user's full subscribed channels + latest subscription videos
+            val (allSubChannels, subFeedVideos) = if (signed) {
+                coroutineScope {
+                    val chJob = async(Dispatchers.IO) { loadSubscribedChannels() }
+                    val vidJob = async(Dispatchers.IO) { runCatching { loadSubscriptions().first }.getOrDefault(emptyList()) }
+                    chJob.await() to vidJob.await()
                 }
-            } else emptyList()
+            } else emptyList<VideoCardItem>() to emptyList()
+
+            val subNewsChannels = allSubChannels.filter { ch ->
+                val t = "${ch.title} ${ch.subtitle}".lowercase()
+                val explicitEntertainment = listOf(
+                    "green gold", "t-series", "sony sab", "colors", "star plus", "zee music",
+                    "shemaroo", "cartoon", "kids", "gaming", "records", "movies", "comedy", "bhakti", "music"
+                ).any { t.contains(it) } && !t.contains("news") && !t.contains("samachar")
+                if (explicitEntertainment) return@filter false
+                listOf(
+                    "news", "samachar", "bulletin", "headline", "aaj tak", "aajtak", "ndtv", "abp", "ani",
+                    "wion", "cnn", "bbc", "republic", "zee", "times now", "mirror now", "et now", "cnbc",
+                    "india today", "indiatv", "india tv", "firstpost", "palki", "prashant dhawan",
+                    "world affairs", "studyiq", "study iq", "lallantop", "ravish", "brut", "deshbhakt",
+                    "newslaundry", "theprint", "the wire", "reuters", "bloomberg", "al jazeera", "france 24",
+                    "dw ", "pratidin", "dy365", "dy 365", "prag", "nktv", "news18", "news 18", "news24",
+                    "news 24", "tv9", "sansad", "dd india", "dd news", "dainik", "bhaskar", "amar ujala", "assam"
+                ).any { t.contains(it) }
+            }
+
+            val newsChannelIds = subNewsChannels.mapNotNull { it.channelId?.takeIf { id -> id.isNotBlank() } }.toSet()
+            val newsChannelNames = subNewsChannels.map { it.title.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
+            val subNewsVideos = subFeedVideos.filter { v ->
+                if (v.isChannel || v.isShorts || v.videoId.isNullOrBlank()) return@filter false
+                val authLow = v.author?.trim()?.lowercase().orEmpty()
+                val matchCh = (v.channelId != null && v.channelId in newsChannelIds) ||
+                    (authLow.isNotBlank() && newsChannelNames.any { it == authLow || authLow.contains(it) || it.contains(authLow) })
+                matchCh || isLikelyNewsItem(v)
+            }.filter { seen.add(it.videoId!!) }
 
             val (country, state) = getUserLocationCountryAndState()
             val manualStateSet = prefs.state.value.newsState.isNotBlank() || prefs.state.value.newsCountry.isNotBlank()
@@ -867,9 +896,12 @@ class TvRepository(private val prefs: TvPreferences) {
             } else {
                 "News Location: $country"
             }
+            if (subNewsVideos.isNotEmpty()) {
+                shelves.add(FeedShelf("Latest from Your Subscribed News", subNewsVideos.take(18), null))
+            }
             if (subNewsChannels.isNotEmpty()) {
                 subNewsChannels.forEach { seen.add("ch_${it.channelId ?: it.id}") }
-                shelves.add(FeedShelf("Your Subscribed News Channels", subNewsChannels, null))
+                shelves.add(FeedShelf("Your Subscribed News Channels (${subNewsChannels.size})", subNewsChannels, null))
             }
             if (subNewsChannels.isEmpty() || manualStateSet) {
                 coroutineScope {
@@ -1360,12 +1392,16 @@ class TvRepository(private val prefs: TvPreferences) {
             collectAllPages(runCatching { content.subscribedChannelsObserve.awaitSingleOrNull() }.getOrNull())
         } else emptyList()
         val merged = (byNew + byName + byGuide).toMutableList()
-        if (merged.size < 30 && signIn.isSigned) {
-            val (tvChans, cont) = fetchTvBrowsePage(browseId = "FEchannels")
+        if (merged.size < 150 && signIn.isSigned) {
+            var (tvChans, cont) = fetchTvBrowsePage(browseId = "FEchannels")
             merged.addAll(tvChans.filter { it.isChannel || !it.channelId.isNullOrBlank() || !it.reloadPageKey.isNullOrBlank() })
-            if (!cont.isNullOrBlank()) {
-                val (moreChans, _) = fetchTvBrowsePage(continuationToken = cont)
+            var fePages = 0
+            while (!cont.isNullOrBlank() && fePages < 4 && merged.size < 300) {
+                val (moreChans, nextCont) = fetchTvBrowsePage(continuationToken = cont)
+                if (moreChans.isEmpty()) break
                 merged.addAll(moreChans.filter { it.isChannel || !it.channelId.isNullOrBlank() || !it.reloadPageKey.isNullOrBlank() })
+                cont = nextCont
+                fePages++
             }
         }
         return merged

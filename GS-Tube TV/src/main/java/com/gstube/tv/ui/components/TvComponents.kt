@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
@@ -76,7 +77,11 @@ fun TvBrandHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 24.dp, end = 28.dp, top = 16.dp, bottom = 12.dp),
+            .padding(start = 24.dp, end = 28.dp, top = 16.dp, bottom = 12.dp)
+            .onPreviewKeyEvent { ev ->
+                ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
+                    ev.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_UP
+            },
         verticalAlignment = Alignment.CenterVertically
     ) {
         var micFocused by remember { mutableStateOf(false) }
@@ -507,25 +512,35 @@ fun TvShelfRow(
 fun Modifier.tvClickable(
     onFocusChange: (Boolean) -> Unit = {},
     onClick: () -> Unit
-): Modifier = this
-    .onFocusChanged { onFocusChange(it.isFocused) }
-    .onPreviewKeyEvent { ev ->
-        val kc = ev.nativeKeyEvent.keyCode
-        if (kc == KeyEvent.KEYCODE_DPAD_CENTER ||
-            kc == KeyEvent.KEYCODE_ENTER ||
-            kc == KeyEvent.KEYCODE_NUMPAD_ENTER
-        ) {
-            if (ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN && ev.nativeKeyEvent.repeatCount == 0) {
-                onClick()
-                return@onPreviewKeyEvent true
-            }
-            if (ev.nativeKeyEvent.action == KeyEvent.ACTION_UP) {
-                return@onPreviewKeyEvent true
-            }
+): Modifier = composed {
+    var downPressedHere by remember { mutableStateOf(false) }
+    this
+        .onFocusChanged { st ->
+            if (!st.isFocused) downPressedHere = false
+            onFocusChange(st.isFocused)
         }
-        false
-    }
-    .focusable()
-    .pointerInput(onClick) {
-        detectTapGestures(onTap = { onClick() })
-    }
+        .onPreviewKeyEvent { ev ->
+            val kc = ev.nativeKeyEvent.keyCode
+            if (kc == KeyEvent.KEYCODE_DPAD_CENTER ||
+                kc == KeyEvent.KEYCODE_ENTER ||
+                kc == KeyEvent.KEYCODE_NUMPAD_ENTER
+            ) {
+                if (ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN && ev.nativeKeyEvent.repeatCount == 0) {
+                    downPressedHere = true
+                    return@onPreviewKeyEvent true
+                }
+                if (ev.nativeKeyEvent.action == KeyEvent.ACTION_UP) {
+                    if (downPressedHere) {
+                        downPressedHere = false
+                        onClick()
+                    }
+                    return@onPreviewKeyEvent true
+                }
+            }
+            false
+        }
+        .focusable()
+        .pointerInput(onClick) {
+            detectTapGestures(onTap = { onClick() })
+        }
+}

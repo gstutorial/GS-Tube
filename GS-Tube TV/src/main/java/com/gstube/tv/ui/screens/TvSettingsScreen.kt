@@ -1,5 +1,6 @@
 package com.gstube.tv.ui.screens
 
+import android.view.KeyEvent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,6 +46,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -54,6 +56,7 @@ import com.gstube.tv.R
 import com.gstube.tv.engine.AccountUi
 import com.gstube.tv.engine.AppUpdateUiState
 import com.gstube.tv.engine.BackgroundPlayMode
+import com.gstube.tv.engine.HomeCategory
 import com.gstube.tv.engine.PreferredCodec
 import com.gstube.tv.engine.TvPreferences
 import com.gstube.tv.engine.TvSettingsState
@@ -69,6 +72,7 @@ private enum class SettingsTab(val title: String) {
     NEWS_LOCATION("News & Location"),
     WIFI_REMOTE("WiFi Remote & Cast"),
     QUALITY("Video & Audio Quality"),
+    AUTO_RESUME("Auto Resume"),
     BACKGROUND("Background Play & PiP"),
     SPONSORBLOCK("SponsorBlock & DeArrow"),
     PRIVACY("History & Privacy"),
@@ -130,6 +134,14 @@ fun TvSettingsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .then(
+                                if (tab == SettingsTab.PREMIUM) {
+                                    Modifier.onPreviewKeyEvent { ev ->
+                                        ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
+                                            ev.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_UP
+                                    }
+                                } else Modifier
+                            )
                             .clip(RoundedCornerShape(10.dp))
                             .background(
                                 when {
@@ -339,6 +351,36 @@ fun TvSettingsScreen(
                             checked = settings.autoplayEnabled,
                             onToggle = { prefs.setAutoplayEnabled(!settings.autoplayEnabled) }
                         )
+                    }
+
+                    SettingsTab.AUTO_RESUME -> {
+                        Text("Auto Resume Videos by Feed", color = TvColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Choose which feeds resume from your last watched position instead of starting at 0:00",
+                            color = TvColors.TextSecondary,
+                            fontSize = 13.sp
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        val resumeFeeds = listOf(
+                            Triple(HomeCategory.ALL, "Home Feed", "Resume partially watched videos on the Home tab"),
+                            Triple(HomeCategory.MUSIC, "Music Feed", "Off by default so music videos start from 0:00"),
+                            Triple(HomeCategory.KIDS, "Kids Feed", "Resume or restart GS Kids cartoons & stories"),
+                            Triple(HomeCategory.NEWS, "News Feed", "Resume long news bulletins, panels & debates"),
+                            Triple(HomeCategory.LIVE, "Live Feed", "Resume live stream replays where you left off"),
+                            Triple(HomeCategory.GAMING, "Gaming Feed", "Resume gaming walkthroughs & streams"),
+                            Triple(HomeCategory.PODCASTS, "Podcasts Feed", "Resume long podcast episodes where you left off")
+                        )
+                        resumeFeeds.forEach { (cat, title, desc) ->
+                            val enabled = settings.categoryAutoResume[cat] ?: (cat != HomeCategory.MUSIC && cat != HomeCategory.KIDS)
+                            SettingsToggleRow(
+                                title = title,
+                                subtitle = desc,
+                                checked = enabled,
+                                onToggle = { prefs.setAutoResumeEnabled(cat, !enabled) }
+                            )
+                            Spacer(Modifier.height(10.dp))
+                        }
                     }
 
                     SettingsTab.BACKGROUND -> {
@@ -667,9 +709,7 @@ private fun SettingsActionRow(title: String, subtitle: String, danger: Boolean =
                     else -> Color(0xFF19191E)
                 }
             )
-            .onFocusChanged { focused = it.isFocused }
-            .focusable()
-            .clickable { onClick() }
+            .tvClickable(onFocusChange = { focused = it }) { onClick() }
             .padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
         Text(

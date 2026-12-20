@@ -149,7 +149,7 @@ fun TvNewsLocationDialog(
                     }
                 }
 
-                Text("State / Region:", color = TvColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("State / Region (tap a state to apply immediately):", color = TvColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().height(210.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -166,10 +166,10 @@ fun TvNewsLocationDialog(
                                 .background(if (focused) TvColors.FocusFill else Color(0xFF22232A))
                                 .border(1.dp, if (selected && !focused) TvColors.Red else Color.Transparent, RoundedCornerShape(10.dp))
                                 .tvClickable(onFocusChange = { focused = it }) {
-                                    chosenState = value
-                                    if (value.isNotBlank() && chosenCountry.isBlank() && INDIA_STATES.any { it.first == value }) {
-                                        chosenCountry = "India"
-                                    }
+                                    val resolvedCountry = if (value.isNotBlank() && chosenCountry.isBlank() && INDIA_STATES.any { it.first == value }) {
+                                        "India"
+                                    } else chosenCountry
+                                    onApply(resolvedCountry, value)
                                 }
                                 .padding(horizontal = 14.dp, vertical = 9.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,

@@ -450,6 +450,7 @@ private fun GSTubeTvAppRoot(
                                     watchProgressMap = watchProgress,
                                     newsCountry = settings.newsCountry,
                                     newsState = settings.newsState,
+                                    autoResumeEnabled = vm.prefs.isAutoResumeEnabled(cat),
                                     suppressAutoFocus = sidebarExpanded,
                                     restoreFocusTrigger = restoreFocusNonce,
                                     onRefresh = { vm.loadCategory(cat, force = true) },

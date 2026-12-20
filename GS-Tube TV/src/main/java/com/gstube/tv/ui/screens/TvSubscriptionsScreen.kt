@@ -1,5 +1,6 @@
 package com.gstube.tv.ui.screens
 
+import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -109,6 +111,10 @@ fun TvSubscriptionsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(allSubsFocus)
+                            .onPreviewKeyEvent { ev ->
+                                ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
+                                    ev.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_UP
+                            }
                             .clip(RoundedCornerShape(10.dp))
                             .background(
                                 when {
