@@ -37,6 +37,7 @@ import com.gstube.tv.engine.TvPreferences
 import com.gstube.tv.engine.TvRepeatMode
 import com.gstube.tv.engine.TvRepository
 import com.gstube.tv.engine.VideoCardItem
+import com.gstube.tv.engine.VideoDetailsUi
 import com.gstube.tv.engine.VideoTrackOption
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo
@@ -815,20 +816,94 @@ class TvPlayerController(
         }
     }
 
-    fun toggleLike() {
-        val raw = activeRawItem ?: return
-        val cur = _state.value.details ?: return
+    fun toggleLike(onResult: (String) -> Unit = {}) {
+        val video = _state.value.currentVideo ?: return
+        val vid = video.videoId ?: return
+        if (!repository.isSignedIn()) {
+            onResult("Sign in to like videos")
+            return
+        }
+        val cur = _state.value.details ?: VideoDetailsUi(
+            videoId = vid,
+            title = video.title,
+            author = video.author,
+            authorAvatarUrl = null,
+            channelId = video.channelId,
+            subscriberCount = null,
+            viewCount = null,
+            publishedDate = null,
+            description = null,
+            likeCount = null,
+            dislikeCount = null,
+            likeStatus = 0,
+            isSubscribed = false,
+            isLive = video.isLive,
+            commentsKey = null,
+            liveChatKey = null,
+            suggestions = emptyList(),
+            chapters = emptyList()
+        )
         val nextLiked = cur.likeStatus != 1
         _state.value = _state.value.copy(details = cur.copy(likeStatus = if (nextLiked) 1 else 0))
-        scope.launch(Dispatchers.IO) { repository.setLike(raw, nextLiked) }
+        onResult(if (nextLiked) "Liked video" else "Removed like")
+        val raw = activeRawItem
+        scope.launch(Dispatchers.IO) {
+            val ok = repository.setLike(vid, raw, nextLiked)
+            if (!ok) {
+                withContext(Dispatchers.Main) {
+                    val latest = _state.value.details
+                    if (latest != null && latest.videoId == vid) {
+                        _state.value = _state.value.copy(details = latest.copy(likeStatus = cur.likeStatus))
+                    }
+                    onResult("Could not update like")
+                }
+            }
+        }
     }
 
-    fun toggleDislike() {
-        val raw = activeRawItem ?: return
-        val cur = _state.value.details ?: return
+    fun toggleDislike(onResult: (String) -> Unit = {}) {
+        val video = _state.value.currentVideo ?: return
+        val vid = video.videoId ?: return
+        if (!repository.isSignedIn()) {
+            onResult("Sign in to dislike videos")
+            return
+        }
+        val cur = _state.value.details ?: VideoDetailsUi(
+            videoId = vid,
+            title = video.title,
+            author = video.author,
+            authorAvatarUrl = null,
+            channelId = video.channelId,
+            subscriberCount = null,
+            viewCount = null,
+            publishedDate = null,
+            description = null,
+            likeCount = null,
+            dislikeCount = null,
+            likeStatus = 0,
+            isSubscribed = false,
+            isLive = video.isLive,
+            commentsKey = null,
+            liveChatKey = null,
+            suggestions = emptyList(),
+            chapters = emptyList()
+        )
         val nextDisliked = cur.likeStatus != 2
         _state.value = _state.value.copy(details = cur.copy(likeStatus = if (nextDisliked) 2 else 0))
-        scope.launch(Dispatchers.IO) { repository.setDislike(raw, nextDisliked) }
+        onResult(if (nextDisliked) "Disliked video" else "Removed dislike")
+        val raw = activeRawItem
+        scope.launch(Dispatchers.IO) {
+            val ok = repository.setDislike(vid, raw, nextDisliked)
+            if (!ok) {
+                withContext(Dispatchers.Main) {
+                    val latest = _state.value.details
+                    if (latest != null && latest.videoId == vid) {
+                        _state.value = _state.value.copy(details = latest.copy(likeStatus = cur.likeStatus))
+                    }
+                    onResult("Could not update dislike")
+                }
+            }
+        }
     }
 
     fun toggleSubscribe() {

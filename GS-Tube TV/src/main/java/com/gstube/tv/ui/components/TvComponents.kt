@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -98,64 +99,76 @@ fun TvBrandHeader(
         Spacer(Modifier.width(12.dp))
 
         var searchFocused by remember { mutableStateOf(false) }
-        val searchBarWidth = if (!backgroundTrackTitle.isNullOrBlank()) 240.dp else 340.dp
+        val maxSearchWidth = if (!backgroundTrackTitle.isNullOrBlank()) 240.dp else 340.dp
         Row(
             modifier = Modifier
-                .width(searchBarWidth)
-                .height(44.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(if (searchFocused) TvColors.FocusFill else Color(0xFF232326))
-                .tvClickable(onFocusChange = { searchFocused = it }) { onSearchBarClick() }
-                .padding(horizontal = 18.dp),
+                .weight(1f)
+                .padding(end = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                Icons.Default.Search,
-                contentDescription = null,
-                tint = if (searchFocused) TvColors.FocusText else TvColors.TextSecondary,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = "Search",
-                color = if (searchFocused) TvColors.FocusText else TvColors.TextSecondary,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium
-            )
-        }
-
-        Spacer(Modifier.width(16.dp))
-
-        if (!backgroundTrackTitle.isNullOrBlank()) {
-            var bgFocused by remember { mutableStateOf(false) }
-            Row(
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(if (bgFocused) TvColors.FocusFill else Color(0xFF26181B))
-                    .border(1.dp, if (bgFocused) Color.White else TvColors.Red.copy(alpha = 0.65f), RoundedCornerShape(20.dp))
-                    .tvClickable(onFocusChange = { bgFocused = it }) { onResumeBackgroundPlayer() }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = maxSearchWidth)
+                        .height(44.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(if (searchFocused) TvColors.FocusFill else Color(0xFF232326))
+                    .tvClickable(onFocusChange = { searchFocused = it }) { onSearchBarClick() }
+                    .padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    Icons.Default.GraphicEq,
+                    Icons.Default.Search,
                     contentDescription = null,
-                    tint = if (bgFocused) TvColors.FocusText else TvColors.Red,
-                    modifier = Modifier.size(18.dp)
+                    tint = if (searchFocused) TvColors.FocusText else TvColors.TextSecondary,
+                    modifier = Modifier.size(20.dp)
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(10.dp))
                 Text(
-                    text = "Playing: $backgroundTrackTitle",
-                    color = if (bgFocused) TvColors.FocusText else TvColors.TextPrimary,
-                    fontSize = 13.sp,
+                    text = "Search",
+                    color = if (searchFocused) TvColors.FocusText else TvColors.TextSecondary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-        }
+            }
 
-        Spacer(Modifier.weight(1f))
+            if (!backgroundTrackTitle.isNullOrBlank()) {
+                Spacer(Modifier.width(14.dp))
+                var bgFocused by remember { mutableStateOf(false) }
+                Row(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(if (bgFocused) TvColors.FocusFill else Color(0xFF26181B))
+                        .border(1.dp, if (bgFocused) Color.White else TvColors.Red.copy(alpha = 0.65f), RoundedCornerShape(20.dp))
+                        .tvClickable(onFocusChange = { bgFocused = it }) { onResumeBackgroundPlayer() }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.GraphicEq,
+                        contentDescription = null,
+                        tint = if (bgFocused) TvColors.FocusText else TvColors.Red,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Playing: $backgroundTrackTitle",
+                        color = if (bgFocused) TvColors.FocusText else TvColors.TextPrimary,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(
@@ -496,20 +509,23 @@ fun Modifier.tvClickable(
     onClick: () -> Unit
 ): Modifier = this
     .onFocusChanged { onFocusChange(it.isFocused) }
-    .focusable()
     .onPreviewKeyEvent { ev ->
-        if (ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN && ev.nativeKeyEvent.repeatCount == 0) {
-            val kc = ev.nativeKeyEvent.keyCode
-            if (kc == KeyEvent.KEYCODE_DPAD_CENTER ||
-                kc == KeyEvent.KEYCODE_ENTER ||
-                kc == KeyEvent.KEYCODE_NUMPAD_ENTER
-            ) {
+        val kc = ev.nativeKeyEvent.keyCode
+        if (kc == KeyEvent.KEYCODE_DPAD_CENTER ||
+            kc == KeyEvent.KEYCODE_ENTER ||
+            kc == KeyEvent.KEYCODE_NUMPAD_ENTER
+        ) {
+            if (ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN && ev.nativeKeyEvent.repeatCount == 0) {
                 onClick()
+                return@onPreviewKeyEvent true
+            }
+            if (ev.nativeKeyEvent.action == KeyEvent.ACTION_UP) {
                 return@onPreviewKeyEvent true
             }
         }
         false
     }
+    .focusable()
     .pointerInput(onClick) {
         detectTapGestures(onTap = { onClick() })
     }

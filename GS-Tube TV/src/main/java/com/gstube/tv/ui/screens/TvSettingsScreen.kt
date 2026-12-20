@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +33,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -47,13 +51,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gstube.tv.BuildConfig
 import com.gstube.tv.R
+import com.gstube.tv.engine.AccountUi
 import com.gstube.tv.engine.AppUpdateUiState
 import com.gstube.tv.engine.BackgroundPlayMode
 import com.gstube.tv.engine.PreferredCodec
 import com.gstube.tv.engine.TvPreferences
 import com.gstube.tv.engine.TvSettingsState
+import com.gstube.tv.engine.TvSidebarSection
 import com.gstube.tv.player.WifiRemoteUiState
 import com.gstube.tv.ui.components.TvNewsLocationDialog
+import com.gstube.tv.ui.components.tvClickable
 import com.gstube.tv.ui.theme.TvColors
 
 private enum class SettingsTab(val title: String) {
@@ -74,6 +81,11 @@ fun TvSettingsScreen(
     prefs: TvPreferences,
     updateState: AppUpdateUiState,
     wifiRemoteState: WifiRemoteUiState = WifiRemoteUiState(),
+    accounts: List<AccountUi> = emptyList(),
+    selectedAccount: AccountUi? = null,
+    isGuest: Boolean = false,
+    onSetLandingSection: (TvSidebarSection) -> Unit = {},
+    onSetDefaultKidsParent: (Int) -> Unit = {},
     onChangeNewsLocation: (String, String) -> Unit = { _, _ -> },
     onToggleDialRemote: (Boolean) -> Unit = {},
     onRefreshTvLinkCode: () -> Unit = {},
@@ -85,6 +97,15 @@ fun TvSettingsScreen(
     var activeTab by remember { mutableStateOf(SettingsTab.PREMIUM) }
     var showClearConfirm by remember { mutableStateOf(false) }
     var showLocationDialog by remember { mutableStateOf(false) }
+    var showLandingDialog by remember { mutableStateOf(false) }
+    var showKidsParentDialog by remember { mutableStateOf(false) }
+
+    val activeAccountLabel = if (isGuest || selectedAccount == null) "Guest" else selectedAccount.name.ifBlank { "Account" }
+    val activeLandingSection = prefs.getLandingSectionForAccount(if (isGuest) null else selectedAccount?.id)
+    val kidsProfile = settings.kidsProfiles.firstOrNull()
+    val effectiveKidsParentAcc = accounts.firstOrNull {
+        it.id == (settings.defaultKidsParentAccountId ?: kidsProfile?.parentAccountId)
+    } ?: accounts.firstOrNull()
 
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
@@ -147,12 +168,12 @@ fun TvSettingsScreen(
                 when (activeTab) {
                     SettingsTab.PREMIUM -> {
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(92.dp)
+                                    .size(80.dp)
                                     .clip(CircleShape)
                                     .background(Color.White),
                                 contentAlignment = Alignment.Center
@@ -160,21 +181,35 @@ fun TvSettingsScreen(
                                 Image(
                                     painter = painterResource(id = R.drawable.ic_gs_tube_badge),
                                     contentDescription = null,
-                                    modifier = Modifier.size(62.dp)
+                                    modifier = Modifier.size(54.dp)
                                 )
                             }
-                            Spacer(Modifier.height(18.dp))
-                            Text("GS Tube TV Premium Experience", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(14.dp))
+                            Text("GS Tube TV Premium Experience", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 "Built by Gobind Sharma • Ad-Free Playback • Background Audio • PiP • 4K HDR Hardware Decoding • Multi-Profile Sync • SponsorBlock & Return YouTube Dislike",
                                 color = TvColors.TextSecondary,
-                                fontSize = 15.sp
+                                fontSize = 14.sp
                             )
-                            Spacer(Modifier.height(24.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Spacer(Modifier.height(18.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF4ADE80))
-                                Text("All Premium features unlocked & powered by SmartTube engine", color = Color(0xFF4ADE80), fontSize = 15.sp)
+                                Text("All Premium features unlocked & powered by SmartTube engine", color = Color(0xFF4ADE80), fontSize = 14.sp)
+                            }
+                            Spacer(Modifier.height(22.dp))
+                            SettingsActionRow(
+                                title = "Landing page ($activeAccountLabel): ${activeLandingSection.label}",
+                                subtitle = "Choose which tab opens instantly after the welcome loading screen for $activeAccountLabel",
+                                onClick = { showLandingDialog = true }
+                            )
+                            if (accounts.isNotEmpty()) {
+                                Spacer(Modifier.height(10.dp))
+                                SettingsActionRow(
+                                    title = "GS Kids allotted account: ${effectiveKidsParentAcc?.name?.ifBlank { "Account" } ?: "Not set"}",
+                                    subtitle = "Lock GS Kids to one dedicated Google account so adding/switching accounts never switches Kids",
+                                    onClick = { showKidsParentDialog = true }
+                                )
                             }
                         }
                     }
@@ -185,6 +220,21 @@ fun TvSettingsScreen(
                             subtitle = "Open 'Who's watching?' screen, add account via QR/code, or enter Guest mode",
                             onClick = onSwitchProfileClick
                         )
+                        Spacer(Modifier.height(12.dp))
+                        SettingsActionRow(
+                            title = "Default landing page ($activeAccountLabel): ${activeLandingSection.label}",
+                            subtitle = "Preload Home, Music, Kids, News, Subscriptions, Library, or Shorts directly after loading screen",
+                            onClick = { showLandingDialog = true }
+                        )
+                        if (accounts.isNotEmpty()) {
+                            Spacer(Modifier.height(12.dp))
+                            SettingsActionRow(
+                                title = "Allotted parent account for GS Kids: ${effectiveKidsParentAcc?.name?.ifBlank { "Account" } ?: "None"}",
+                                subtitle = if (accounts.size > 1) "Selected account stays locked for GS Kids (${accounts.size} accounts signed in)"
+                                else "GS Kids uses this signed-in account",
+                                onClick = { showKidsParentDialog = true }
+                            )
+                        }
                         Spacer(Modifier.height(12.dp))
                         SettingsToggleRow(
                             title = "Show 'Who's watching?' on cold start",
@@ -420,6 +470,135 @@ fun TvSettingsScreen(
             onApply = { c, s ->
                 showLocationDialog = false
                 onChangeNewsLocation(c, s)
+            }
+        )
+    }
+
+    if (showLandingDialog) {
+        val landingOptions = listOf(
+            TvSidebarSection.HOME,
+            TvSidebarSection.MUSIC,
+            TvSidebarSection.KIDS,
+            TvSidebarSection.NEWS,
+            TvSidebarSection.SHORTS,
+            TvSidebarSection.SUBSCRIPTIONS,
+            TvSidebarSection.LIBRARY,
+            TvSidebarSection.LIVE,
+            TvSidebarSection.GAMING,
+            TvSidebarSection.PODCASTS
+        )
+        val firstOptFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(60L)
+            runCatching { firstOptFocus.requestFocus() }
+        }
+        AlertDialog(
+            onDismissRequest = { showLandingDialog = false },
+            containerColor = Color(0xFF1A1A20),
+            titleContentColor = Color.White,
+            textContentColor = TvColors.TextSecondary,
+            title = { Text("Landing Page for $activeAccountLabel") },
+            text = {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().height(300.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    itemsIndexed(landingOptions, key = { _, s -> s.name }) { idx, sec ->
+                        var f by remember { mutableStateOf(false) }
+                        val sel = sec == activeLandingSection
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (idx == 0) Modifier.focusRequester(firstOptFocus) else Modifier)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (f) TvColors.FocusFill else Color(0xFF23232A))
+                                .border(1.dp, if (sel && !f) TvColors.Red else Color.Transparent, RoundedCornerShape(10.dp))
+                                .tvClickable(onFocusChange = { f = it }) {
+                                    onSetLandingSection(sec)
+                                    showLandingDialog = false
+                                }
+                                .padding(horizontal = 16.dp, vertical = 11.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(sec.label, color = if (f) TvColors.FocusText else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            if (sel) Icon(Icons.Default.CheckCircle, null, tint = if (f) TvColors.Red else Color(0xFF4ADE80), modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                var cFoc by remember { mutableStateOf(false) }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(if (cFoc) TvColors.FocusFill else Color(0xFF2B2B32))
+                        .tvClickable(onFocusChange = { cFoc = it }) { showLandingDialog = false }
+                        .padding(horizontal = 18.dp, vertical = 9.dp)
+                ) {
+                    Text("Close", color = if (cFoc) TvColors.FocusText else Color.White)
+                }
+            }
+        )
+    }
+
+    if (showKidsParentDialog && accounts.isNotEmpty()) {
+        val firstAccFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(60L)
+            runCatching { firstAccFocus.requestFocus() }
+        }
+        AlertDialog(
+            onDismissRequest = { showKidsParentDialog = false },
+            containerColor = Color(0xFF1A1A20),
+            titleContentColor = Color.White,
+            textContentColor = TvColors.TextSecondary,
+            title = { Text("Allotted Parent Account for GS Kids") },
+            text = {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().height(220.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    itemsIndexed(accounts, key = { _, a -> "kpar_${a.id}" }) { idx, acc ->
+                        var f by remember { mutableStateOf(false) }
+                        val sel = acc.id == effectiveKidsParentAcc?.id
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (idx == 0) Modifier.focusRequester(firstAccFocus) else Modifier)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (f) TvColors.FocusFill else Color(0xFF23232A))
+                                .border(1.dp, if (sel && !f) TvColors.Red else Color.Transparent, RoundedCornerShape(10.dp))
+                                .tvClickable(onFocusChange = { f = it }) {
+                                    onSetDefaultKidsParent(acc.id)
+                                    showKidsParentDialog = false
+                                }
+                                .padding(horizontal = 16.dp, vertical = 11.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(acc.name.ifBlank { "Account" }, color = if (f) TvColors.FocusText else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                if (acc.email.isNotBlank()) {
+                                    Text(acc.email, color = if (f) Color(0xFF3F3F46) else TvColors.TextSecondary, fontSize = 12.sp)
+                                }
+                            }
+                            if (sel) Icon(Icons.Default.CheckCircle, null, tint = if (f) TvColors.Red else Color(0xFF4ADE80), modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                var cFoc by remember { mutableStateOf(false) }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(if (cFoc) TvColors.FocusFill else Color(0xFF2B2B32))
+                        .tvClickable(onFocusChange = { cFoc = it }) { showKidsParentDialog = false }
+                        .padding(horizontal = 18.dp, vertical = 9.dp)
+                ) {
+                    Text("Close", color = if (cFoc) TvColors.FocusText else Color.White)
+                }
             }
         )
     }

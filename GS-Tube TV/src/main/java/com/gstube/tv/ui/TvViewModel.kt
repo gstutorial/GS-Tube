@@ -187,9 +187,11 @@ class TvViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             repository.ensureAuthReady()
             refreshAccounts()
-            // Start loading Home + warming ExoPlayer cache in background so video playback starts fast
+            // Start loading landing page + warming ExoPlayer cache in background so video playback starts fast
             if (!_showProfilePicker.value) {
-                loadCategory(HomeCategory.ALL, force = true)
+                val landing = prefs.getLandingSectionForAccount(_selectedAccount.value?.id)
+                _selectedSection.value = landing
+                loadSection(landing, force = true)
             }
             launch {
                 delay(800L)
@@ -225,8 +227,11 @@ class TvViewModel(app: Application) : AndroidViewModel(app) {
         _selectedAccount.value = sel
         _isGuestMode.value = sel == null
         val savedKidId = prefs.state.value.activeKidsProfileId
+        val effKidsParentId = prefs.state.value.defaultKidsParentAccountId
         _activeKidsProfile.value = if (sel != null && !savedKidId.isNullOrBlank()) {
-            prefs.state.value.kidsProfiles.firstOrNull { it.id == savedKidId && it.parentAccountId == sel.id }
+            prefs.state.value.kidsProfiles.firstOrNull { kid ->
+                kid.id == savedKidId && (effKidsParentId ?: kid.parentAccountId) == sel.id
+            }
         } else null
     }
 
@@ -244,29 +249,35 @@ class TvViewModel(app: Application) : AndroidViewModel(app) {
             repository.selectAccount(accountId)
             refreshAccounts()
             _isGuestMode.value = false
-            _selectedSection.value = TvSidebarSection.HOME
+            val landing = prefs.getLandingSectionForAccount(accountId)
+            _selectedSection.value = landing
             reloadAllFeedsForAccountChange()
-            awaitFeedReadyWithSplash(HomeCategory.ALL)
+            awaitSectionReadyWithSplash(landing)
         }
     }
 
     fun selectKidsProfileAndEnter(kid: KidsProfileUi) {
         viewModelScope.launch {
+            val lockedParentId = prefs.getEffectiveKidsParentId(kid, _accounts.value)
+            val lockedKid = if (lockedParentId != kid.parentAccountId) {
+                prefs.updateKidsProfile(kid.id, kid.name, kid.avatarIndex, kid.ageTier, lockedParentId)
+                    ?: kid.copy(parentAccountId = lockedParentId)
+            } else kid
             _profileSplash.value = ProfileSplashState(
-                name = kid.name,
+                name = lockedKid.name,
                 avatarUrl = null,
                 isKids = true,
-                kidsAvatarIndex = kid.avatarIndex
+                kidsAvatarIndex = lockedKid.avatarIndex
             )
             _showProfilePicker.value = false
-            repository.selectAccount(kid.parentAccountId)
-            prefs.setActiveKidsProfileId(kid.id)
+            repository.selectAccount(lockedParentId)
+            prefs.setActiveKidsProfileId(lockedKid.id)
             refreshAccounts()
-            _activeKidsProfile.value = kid
+            _activeKidsProfile.value = lockedKid
             _isGuestMode.value = false
             _selectedSection.value = TvSidebarSection.KIDS
             reloadAllFeedsForAccountChange()
-            awaitFeedReadyWithSplash(HomeCategory.KIDS)
+            awaitSectionReadyWithSplash(TvSidebarSection.KIDS)
         }
     }
 
@@ -283,40 +294,85 @@ class TvViewModel(app: Application) : AndroidViewModel(app) {
             repository.switchToGuest()
             refreshAccounts()
             _isGuestMode.value = true
-            _selectedSection.value = TvSidebarSection.HOME
+            val landing = prefs.getLandingSectionForAccount(null)
+            _selectedSection.value = landing
             reloadAllFeedsForAccountChange()
-            awaitFeedReadyWithSplash(HomeCategory.ALL)
+            awaitSectionReadyWithSplash(landing)
         }
     }
 
-    private suspend fun awaitFeedReadyWithSplash(category: HomeCategory) {
+    private fun sectionToHomeCategory(section: TvSidebarSection): HomeCategory? = when (section) {
+        TvSidebarSection.HOME -> HomeCategory.ALL
+        TvSidebarSection.MUSIC -> HomeCategory.MUSIC
+        TvSidebarSection.KIDS -> HomeCategory.KIDS
+        TvSidebarSection.NEWS -> HomeCategory.NEWS
+        TvSidebarSection.LIVE -> HomeCategory.LIVE
+        TvSidebarSection.GAMING -> HomeCategory.GAMING
+        TvSidebarSection.PODCASTS -> HomeCategory.PODCASTS
+        else -> null
+    }
+
+    private suspend fun awaitSectionReadyWithSplash(section: TvSidebarSection) {
         val startMs = System.currentTimeMillis()
-        // Wait for Home/Kids shelves to finish loading before dismissing the welcome splash
-        // so the browse feed appears instantly without shimmer placeholders.
-        withTimeoutOrNull(5_500L) {
+        val category = sectionToHomeCategory(section)
+        // Wait for the chosen landing section to finish loading before dismissing the splash
+        // so Home, Music, Kids, News, Subscriptions, Library, or Shorts appear instantaneously.
+        withTimeoutOrNull(6_000L) {
             while (true) {
-                val cur = _feeds.value[category]
-                if (cur != null && !cur.isLoading && (cur.shelves.isNotEmpty() || cur.items.isNotEmpty())) {
-                    break
+                val ready = when {
+                    category != null -> {
+                        val cur = _feeds.value[category]
+                        cur != null && !cur.isLoading && (cur.shelves.isNotEmpty() || cur.items.isNotEmpty())
+                    }
+                    section == TvSidebarSection.SHORTS -> {
+                        val s = _shortsState.value
+                        !s.isLoading && s.items.isNotEmpty()
+                    }
+                    section == TvSidebarSection.SUBSCRIPTIONS -> {
+                        val sub = _subsState.value
+                        !sub.isLoading && (sub.videos.isNotEmpty() || sub.channels.isNotEmpty())
+                    }
+                    section == TvSidebarSection.LIBRARY -> {
+                        val lib = _libraryState.value
+                        !lib.isLoading && (lib.history != null || lib.watchLater.isNotEmpty() || lib.playlists.isNotEmpty())
+                    }
+                    else -> true
                 }
+                if (ready) break
                 delay(70L)
             }
         }
-        val itemsToWarm = _feeds.value[category]?.shelves
-            ?.take(2)
-            ?.flatMap { it.items.take(4) }
-            .orEmpty()
-        if (itemsToWarm.isNotEmpty()) {
+        val thumbsToWarm = when {
+            category != null -> _feeds.value[category]?.shelves?.take(2)?.flatMap { it.items.take(4) }.orEmpty()
+            section == TvSidebarSection.SHORTS -> _shortsState.value.items.take(3)
+            section == TvSidebarSection.SUBSCRIPTIONS -> _subsState.value.videos.take(8)
+            section == TvSidebarSection.LIBRARY -> _libraryState.value.watchLater.take(4) + _libraryState.value.history?.items.orEmpty().take(4)
+            else -> emptyList()
+        }.mapNotNull { it.thumbnailUrl?.takeIf { url -> url.isNotBlank() } }
+
+        if (thumbsToWarm.isNotEmpty()) {
             val loader = Coil.imageLoader(getApplication())
-            itemsToWarm.mapNotNull { it.thumbnailUrl?.takeIf { url -> url.isNotBlank() } }
-                .forEach { url ->
-                    loader.enqueue(ImageRequest.Builder(getApplication()).data(url).build())
-                }
+            thumbsToWarm.forEach { url ->
+                loader.enqueue(ImageRequest.Builder(getApplication()).data(url).build())
+            }
             delay(220L)
         }
         val elapsed = System.currentTimeMillis() - startMs
         if (elapsed < 750L) delay(750L - elapsed)
         _profileSplash.value = null
+    }
+
+    fun setLandingSectionForCurrentAccount(section: TvSidebarSection) {
+        val accId = if (_isGuestMode.value) null else _selectedAccount.value?.id
+        prefs.setLandingSectionForAccount(accId, section)
+        val targetLabel = _selectedAccount.value?.name?.takeIf { it.isNotBlank() && !_isGuestMode.value } ?: "Guest"
+        Toast.makeText(getApplication(), "Landing page for $targetLabel set to ${section.label}", Toast.LENGTH_SHORT).show()
+    }
+
+    fun setDefaultKidsParentAccount(accountId: Int) {
+        prefs.setDefaultKidsParentAccountId(accountId)
+        val accName = _accounts.value.firstOrNull { it.id == accountId }?.name?.ifBlank { "Account" } ?: "Account"
+        Toast.makeText(getApplication(), "GS Kids locked to $accName", Toast.LENGTH_SHORT).show()
     }
 
     fun createKidsProfileForAccount(
@@ -330,9 +386,10 @@ class TvViewModel(app: Application) : AndroidViewModel(app) {
         profileId: String,
         name: String,
         avatarIndex: Int,
-        ageTier: String
+        ageTier: String,
+        parentAccountId: Int? = null
     ) {
-        val updated = prefs.updateKidsProfile(profileId, name, avatarIndex, ageTier) ?: return
+        val updated = prefs.updateKidsProfile(profileId, name, avatarIndex, ageTier, parentAccountId) ?: return
         if (_activeKidsProfile.value?.id == profileId) {
             _activeKidsProfile.value = updated
         }

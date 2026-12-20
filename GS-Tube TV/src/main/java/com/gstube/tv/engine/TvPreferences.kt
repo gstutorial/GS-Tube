@@ -49,6 +49,8 @@ data class TvSettingsState(
     val watchHistoryVideos: List<VideoCardItem> = emptyList(),
     val kidsProfiles: List<KidsProfileUi> = emptyList(),
     val activeKidsProfileId: String? = null,
+    val defaultKidsParentAccountId: Int? = null,
+    val accountLandingSections: Map<Int, TvSidebarSection> = emptyMap(),
     val newsCountry: String = "",
     val newsState: String = "",
     val dialRemoteEnabled: Boolean = true
@@ -106,6 +108,8 @@ class TvPreferences(context: Context) {
             watchHistoryVideos = loadVideoCardList("watch_history_json", "wh_"),
             kidsProfiles = loadKidsProfiles(),
             activeKidsProfileId = prefs.getString("active_kids_profile_id", null),
+            defaultKidsParentAccountId = if (prefs.contains("default_kids_parent_id")) prefs.getInt("default_kids_parent_id", 0) else null,
+            accountLandingSections = loadAccountLandingSections(),
             newsCountry = prefs.getString("news_country", "") ?: "",
             newsState = prefs.getString("news_state", "") ?: "",
             dialRemoteEnabled = prefs.getBoolean("dial_remote_enabled", true)
@@ -416,17 +420,18 @@ class TvPreferences(context: Context) {
     ): KidsProfileUi {
         val cleanName = name.trim().ifBlank { "Kids" }
         val existing = _state.value.kidsProfiles.firstOrNull()
+        val effectiveParent = _state.value.defaultKidsParentAccountId ?: parentAccountId
         val item = if (existing != null) {
             existing.copy(
-                parentAccountId = parentAccountId,
+                parentAccountId = effectiveParent,
                 name = cleanName,
                 avatarIndex = avatarIndex.coerceIn(0, 4),
                 ageTier = ageTier
             )
         } else {
             KidsProfileUi(
-                id = "kid_${parentAccountId}_${System.currentTimeMillis()}",
-                parentAccountId = parentAccountId,
+                id = "kid_${effectiveParent}_${System.currentTimeMillis()}",
+                parentAccountId = effectiveParent,
                 name = cleanName,
                 avatarIndex = avatarIndex.coerceIn(0, 4),
                 ageTier = ageTier
@@ -434,7 +439,8 @@ class TvPreferences(context: Context) {
         }
         val next = listOf(item)
         saveKidsProfiles(next)
-        update { copy(kidsProfiles = next) }
+        prefs.edit().putInt("default_kids_parent_id", effectiveParent).apply()
+        update { copy(kidsProfiles = next, defaultKidsParentAccountId = effectiveParent) }
         return item
     }
 
@@ -442,20 +448,77 @@ class TvPreferences(context: Context) {
         profileId: String,
         name: String,
         avatarIndex: Int,
-        ageTier: String
+        ageTier: String,
+        parentAccountId: Int? = null
     ): KidsProfileUi? {
         val cleanName = name.trim().ifBlank { "Kids" }
         val current = _state.value.kidsProfiles
         val target = current.firstOrNull { it.id == profileId } ?: return null
+        val newParent = parentAccountId ?: _state.value.defaultKidsParentAccountId ?: target.parentAccountId
         val updatedItem = target.copy(
+            parentAccountId = newParent,
             name = cleanName,
             avatarIndex = avatarIndex.coerceIn(0, 4),
             ageTier = ageTier
         )
         val next = listOf(updatedItem)
         saveKidsProfiles(next)
-        update { copy(kidsProfiles = next) }
+        prefs.edit().putInt("default_kids_parent_id", newParent).apply()
+        update { copy(kidsProfiles = next, defaultKidsParentAccountId = newParent) }
         return updatedItem
+    }
+
+    fun setDefaultKidsParentAccountId(accountId: Int?) {
+        if (accountId == null) {
+            prefs.edit().remove("default_kids_parent_id").apply()
+            update { copy(defaultKidsParentAccountId = null) }
+            return
+        }
+        prefs.edit().putInt("default_kids_parent_id", accountId).apply()
+        val updatedKids = _state.value.kidsProfiles.map { it.copy(parentAccountId = accountId) }
+        if (updatedKids.isNotEmpty()) saveKidsProfiles(updatedKids)
+        update { copy(defaultKidsParentAccountId = accountId, kidsProfiles = updatedKids) }
+    }
+
+    fun getEffectiveKidsParentId(kid: KidsProfileUi, accounts: List<AccountUi>): Int {
+        val defId = _state.value.defaultKidsParentAccountId
+        if (defId != null && accounts.any { it.id == defId }) return defId
+        if (accounts.any { it.id == kid.parentAccountId }) return kid.parentAccountId
+        return accounts.firstOrNull()?.id ?: kid.parentAccountId
+    }
+
+    fun getLandingSectionForAccount(accountId: Int?): TvSidebarSection {
+        val key = accountId ?: -9999
+        return _state.value.accountLandingSections[key] ?: TvSidebarSection.HOME
+    }
+
+    fun setLandingSectionForAccount(accountId: Int?, section: TvSidebarSection) {
+        val key = accountId ?: -9999
+        val next = _state.value.accountLandingSections.toMutableMap().apply {
+            put(key, section)
+        }.toMap()
+        saveAccountLandingSections(next)
+        update { copy(accountLandingSections = next) }
+    }
+
+    private fun loadAccountLandingSections(): Map<Int, TvSidebarSection> {
+        val raw = prefs.getString("account_landing_sections_json", null) ?: return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            buildMap {
+                obj.keys().forEach { k ->
+                    val accId = k.toIntOrNull() ?: return@forEach
+                    val sec = runCatching { TvSidebarSection.valueOf(obj.optString(k)) }.getOrNull() ?: return@forEach
+                    put(accId, sec)
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun saveAccountLandingSections(map: Map<Int, TvSidebarSection>) {
+        val obj = JSONObject()
+        map.forEach { (k, v) -> obj.put(k.toString(), v.name) }
+        prefs.edit().putString("account_landing_sections_json", obj.toString()).apply()
     }
 
     fun removeKidsProfile(profileId: String) {

@@ -17,6 +17,7 @@ import com.liskovsoft.sharedutils.prefs.GlobalPreferences
 import com.liskovsoft.youtubeapi.auth.V2.AuthService
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
 import com.liskovsoft.youtubeapi.service.YouTubeSignInService
+import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItem
 import io.reactivex.Observable
 import io.reactivex.schedulers.Schedulers
 import kotlinx.coroutines.Dispatchers
@@ -1962,12 +1963,24 @@ class TvRepository(private val prefs: TvPreferences) {
         return list to group.nextCommentsKey
     }
 
-    suspend fun setLike(item: MediaItem, liked: Boolean) {
-        runCatching { if (liked) mediaItem.setLikeObserve(item).awaitComplete() else mediaItem.removeLikeObserve(item).awaitComplete() }
+    suspend fun setLike(videoId: String, rawItem: MediaItem?, liked: Boolean): Boolean {
+        if (!signIn.isSigned || videoId.isBlank()) return false
+        val target = rawItem ?: YouTubeMediaItem().apply { setVideoId(videoId) }
+        return runCatching {
+            if (liked) mediaItem.setLikeObserve(target).awaitComplete()
+            else mediaItem.removeLikeObserve(target).awaitComplete()
+            true
+        }.onFailure { Log.e("GSTvRepo", "setLike failed vid=$videoId", it) }.getOrDefault(false)
     }
 
-    suspend fun setDislike(item: MediaItem, disliked: Boolean) {
-        runCatching { if (disliked) mediaItem.setDislikeObserve(item).awaitComplete() else mediaItem.removeDislikeObserve(item).awaitComplete() }
+    suspend fun setDislike(videoId: String, rawItem: MediaItem?, disliked: Boolean): Boolean {
+        if (!signIn.isSigned || videoId.isBlank()) return false
+        val target = rawItem ?: YouTubeMediaItem().apply { setVideoId(videoId) }
+        return runCatching {
+            if (disliked) mediaItem.setDislikeObserve(target).awaitComplete()
+            else mediaItem.removeDislikeObserve(target).awaitComplete()
+            true
+        }.onFailure { Log.e("GSTvRepo", "setDislike failed vid=$videoId", it) }.getOrDefault(false)
     }
 
     suspend fun setSubscribe(channelId: String, subscribe: Boolean) {

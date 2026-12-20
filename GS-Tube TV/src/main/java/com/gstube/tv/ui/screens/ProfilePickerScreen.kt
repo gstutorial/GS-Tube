@@ -24,10 +24,14 @@ import androidx.compose.foundation.layout.requiredHeightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -60,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -67,6 +72,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -122,6 +128,7 @@ fun KidsProfileBadgeAvatar(
 fun ProfilePickerScreen(
     accounts: List<AccountUi>,
     kidsProfiles: List<KidsProfileUi>,
+    defaultKidsParentAccountId: Int? = null,
     pairingCode: String?,
     onSelectAccount: (Int) -> Unit,
     onSelectKidsProfile: (KidsProfileUi) -> Unit,
@@ -129,7 +136,7 @@ fun ProfilePickerScreen(
     onStartAddAccount: () -> Unit,
     onCancelPairing: () -> Unit,
     onCreateKidsProfile: (parentAccountId: Int, name: String, avatarIndex: Int, ageTier: String) -> Unit,
-    onUpdateKidsProfile: (profileId: String, name: String, avatarIndex: Int, ageTier: String) -> Unit = { _, _, _, _ -> },
+    onUpdateKidsProfile: (profileId: String, name: String, avatarIndex: Int, ageTier: String, parentAccountId: Int?) -> Unit = { _, _, _, _, _ -> },
     onRemoveKidsProfile: (String) -> Unit,
     onRemoveAccount: (Int) -> Unit
 ) {
@@ -253,12 +260,13 @@ fun ProfilePickerScreen(
 
                     if (accounts.isNotEmpty() && kidsProfiles.isEmpty()) {
                         item("add_kids_profile") {
+                            val defaultParent = accounts.firstOrNull { it.id == defaultKidsParentAccountId } ?: accounts.first()
                             AddCircleTile(
                                 label = "Add Kids",
                                 icon = Icons.Default.ChildCare,
                                 accentBg = Color(0xFF1A3442),
                                 onFocusChanged = { if (it) focusedIsKids = true },
-                                onClick = { addKidsParent = accounts.first() }
+                                onClick = { addKidsParent = defaultParent }
                             )
                         }
                     }
@@ -565,15 +573,36 @@ fun ProfilePickerScreen(
             var selectedAvatarIdx by remember(dialogModeKid?.id, dialogModeParent?.id) {
                 mutableIntStateOf(dialogModeKid?.avatarIndex ?: 0)
             }
+            val initialParentId = dialogModeKid?.parentAccountId
+                ?: defaultKidsParentAccountId?.takeIf { id -> accounts.any { it.id == id } }
+                ?: dialogModeParent?.id
+                ?: accounts.firstOrNull()?.id
+                ?: 0
+            var selectedParentId by remember(dialogModeKid?.id, dialogModeParent?.id) {
+                mutableIntStateOf(initialParentId)
+            }
             val namePresets = listOf("Kids", "Kavya", "Aarav", "Junior")
             var customName by remember(dialogModeKid?.id, dialogModeParent?.id) {
                 mutableStateOf(dialogModeKid?.name ?: "Kids")
             }
             var showMiniKeyboard by remember { mutableStateOf(true) }
+            var useSystemIme by remember(dialogModeKid?.id, dialogModeParent?.id) { mutableStateOf(false) }
             var selectedAgeIdx by remember(dialogModeKid?.id, dialogModeParent?.id) {
                 mutableIntStateOf(
                     ageTiers.indexOfFirst { it.equals(dialogModeKid?.ageTier, ignoreCase = true) }.let { if (it >= 0) it else 1 }
                 )
+            }
+
+            val avatarFirstFocus = remember { FocusRequester() }
+            val kbdToggleFocus = remember { FocusRequester() }
+            val nameFieldFocus = remember { FocusRequester() }
+            val miniKeyFirstFocus = remember { FocusRequester() }
+            val presetFirstFocus = remember { FocusRequester() }
+            val saveBtnFocus = remember { FocusRequester() }
+
+            LaunchedEffect(dialogModeKid?.id, dialogModeParent?.id) {
+                kotlinx.coroutines.delay(70L)
+                runCatching { avatarFirstFocus.requestFocus() }
             }
 
             AlertDialog(
@@ -585,19 +614,24 @@ fun ProfilePickerScreen(
                 titleContentColor = Color.White,
                 textContentColor = TvColors.TextSecondary,
                 title = {
+                    val boundAccName = accounts.firstOrNull { it.id == selectedParentId }?.name?.ifBlank { "Account" } ?: "Account"
                     Text(
                         if (dialogModeKid != null) "Edit Kids Profile (${dialogModeKid.name})"
-                        else "Add Kids Profile (${dialogModeParent?.name?.ifBlank { "Account" } ?: "Account"})"
+                        else "Add Kids Profile ($boundAccName)"
                     )
                 },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
                         Text("Choose Kids avatar:", color = TvColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             KidsAvatarColors.indices.forEach { idx ->
                                 var avFoc by remember { mutableStateOf(false) }
                                 Box(
                                     modifier = Modifier
+                                        .then(if (idx == 0) Modifier.focusRequester(avatarFirstFocus) else Modifier)
                                         .clip(CircleShape)
                                         .border(
                                             width = if (avFoc) 3.dp else if (selectedAvatarIdx == idx) 2.dp else 0.dp,
@@ -606,7 +640,33 @@ fun ProfilePickerScreen(
                                         )
                                         .tvClickable(onFocusChange = { avFoc = it }) { selectedAvatarIdx = idx }
                                 ) {
-                                    KidsProfileBadgeAvatar(avatarIndex = idx, size = 44.dp, iconSize = 22.dp)
+                                    KidsProfileBadgeAvatar(avatarIndex = idx, size = 38.dp, iconSize = 20.dp)
+                                }
+                            }
+                        }
+
+                        if (accounts.size > 1) {
+                            Text("Allotted parent account (locked for Kids):", color = TvColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(accounts, key = { "kid_par_${it.id}" }) { acc ->
+                                    var pFoc by remember { mutableStateOf(false) }
+                                    val isChosen = selectedParentId == acc.id
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(if (pFoc) TvColors.FocusFill else if (isChosen) Color(0xFF0284C7) else Color(0xFF282830))
+                                            .border(if (pFoc) 2.dp else 0.dp, Color.White, RoundedCornerShape(14.dp))
+                                            .tvClickable(onFocusChange = { pFoc = it }) { selectedParentId = acc.id }
+                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    ) {
+                                        Text(
+                                            text = acc.name.ifBlank { acc.email.ifBlank { "Account" } },
+                                            color = if (pFoc) TvColors.FocusText else Color.White,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -620,6 +680,7 @@ fun ProfilePickerScreen(
                             var kbdToggleFoc by remember { mutableStateOf(false) }
                             Box(
                                 modifier = Modifier
+                                    .focusRequester(kbdToggleFocus)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (kbdToggleFoc) TvColors.FocusFill else Color(0xFF282830))
                                     .tvClickable(onFocusChange = { kbdToggleFoc = it }) { showMiniKeyboard = !showMiniKeyboard }
@@ -634,21 +695,103 @@ fun ProfilePickerScreen(
                             }
                         }
 
-                        OutlinedTextField(
-                            value = customName,
-                            onValueChange = { if (it.length <= 24) customName = it },
-                            singleLine = true,
-                            placeholder = { Text("Enter child's name", color = Color(0xFF71717A), fontSize = 13.sp) },
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                focusedBorderColor = Color(0xFF38BDF8),
-                                unfocusedBorderColor = Color(0xFF3F3F46),
-                                focusedContainerColor = Color(0xFF121318),
-                                unfocusedContainerColor = Color(0xFF121318)
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        if (!useSystemIme) {
+                            var nameBoxFoc by remember { mutableStateOf(false) }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(nameFieldFocus)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF121318))
+                                    .border(
+                                        width = if (nameBoxFoc) 2.dp else 1.dp,
+                                        color = if (nameBoxFoc) Color(0xFF38BDF8) else Color(0xFF3F3F46),
+                                        shape = RoundedCornerShape(8.dp)
+                                    )
+                                    .onPreviewKeyEvent { ev ->
+                                        if (ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
+                                            when (ev.nativeKeyEvent.keyCode) {
+                                                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                                    runCatching { (if (showMiniKeyboard) miniKeyFirstFocus else presetFirstFocus).requestFocus() }
+                                                    return@onPreviewKeyEvent true
+                                                }
+                                                KeyEvent.KEYCODE_DPAD_UP -> {
+                                                    runCatching { kbdToggleFocus.requestFocus() }
+                                                    return@onPreviewKeyEvent true
+                                                }
+                                            }
+                                        }
+                                        false
+                                    }
+                                    .tvClickable(onFocusChange = { nameBoxFoc = it }) {
+                                        useSystemIme = true
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = customName.ifBlank { "Enter child's name" },
+                                    color = if (customName.isBlank()) Color(0xFF71717A) else Color.White,
+                                    fontSize = 15.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = if (nameBoxFoc) "OK: System Keyboard" else "",
+                                    color = Color(0xFF7DD3FC),
+                                    fontSize = 11.sp
+                                )
+                            }
+                        } else {
+                            LaunchedEffect(useSystemIme) {
+                                kotlinx.coroutines.delay(40L)
+                                runCatching { nameFieldFocus.requestFocus() }
+                            }
+                            OutlinedTextField(
+                                value = customName,
+                                onValueChange = { if (it.length <= 24) customName = it },
+                                singleLine = true,
+                                placeholder = { Text("Enter child's name", color = Color(0xFF71717A), fontSize = 13.sp) },
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(
+                                    onDone = {
+                                        useSystemIme = false
+                                        runCatching { (if (showMiniKeyboard) miniKeyFirstFocus else presetFirstFocus).requestFocus() }
+                                    }
+                                ),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = Color.White,
+                                    unfocusedTextColor = Color.White,
+                                    focusedBorderColor = Color(0xFF38BDF8),
+                                    unfocusedBorderColor = Color(0xFF3F3F46),
+                                    focusedContainerColor = Color(0xFF121318),
+                                    unfocusedContainerColor = Color(0xFF121318)
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(nameFieldFocus)
+                                    .onFocusChanged { if (!it.isFocused) useSystemIme = false }
+                                    .onPreviewKeyEvent { ev ->
+                                        if (ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
+                                            when (ev.nativeKeyEvent.keyCode) {
+                                                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                                    useSystemIme = false
+                                                    runCatching { (if (showMiniKeyboard) miniKeyFirstFocus else presetFirstFocus).requestFocus() }
+                                                    return@onPreviewKeyEvent true
+                                                }
+                                                KeyEvent.KEYCODE_DPAD_UP -> {
+                                                    useSystemIme = false
+                                                    runCatching { kbdToggleFocus.requestFocus() }
+                                                    return@onPreviewKeyEvent true
+                                                }
+                                            }
+                                        }
+                                        false
+                                    }
+                            )
+                        }
 
                         if (showMiniKeyboard) {
                             val miniRows = listOf(
@@ -657,12 +800,13 @@ fun ProfilePickerScreen(
                                 listOf("U", "V", "W", "X", "Y", "Z", "SPACE", "DEL", "CLR")
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                miniRows.forEach { row ->
+                                miniRows.forEachIndexed { rIdx, row ->
                                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        row.forEach { key ->
+                                        row.forEachIndexed { cIdx, key ->
                                             var kFoc by remember { mutableStateOf(false) }
                                             Box(
                                                 modifier = Modifier
+                                                    .then(if (rIdx == 0 && cIdx == 0) Modifier.focusRequester(miniKeyFirstFocus) else Modifier)
                                                     .clip(RoundedCornerShape(6.dp))
                                                     .background(if (kFoc) TvColors.FocusFill else Color(0xFF25262E))
                                                     .tvClickable(onFocusChange = { kFoc = it }) {
@@ -693,11 +837,12 @@ fun ProfilePickerScreen(
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            namePresets.forEach { label ->
+                            namePresets.forEachIndexed { idx, label ->
                                 var nFoc by remember { mutableStateOf(false) }
                                 val sel = customName.equals(label, ignoreCase = true)
                                 Box(
                                     modifier = Modifier
+                                        .then(if (idx == 0) Modifier.focusRequester(presetFirstFocus) else Modifier)
                                         .clip(RoundedCornerShape(14.dp))
                                         .background(if (nFoc) TvColors.FocusFill else if (sel) TvColors.Red else Color(0xFF282830))
                                         .tvClickable(onFocusChange = { nFoc = it }) { customName = label }
@@ -730,15 +875,16 @@ fun ProfilePickerScreen(
                     var saveFoc by remember { mutableStateOf(false) }
                     Box(
                         modifier = Modifier
+                            .focusRequester(saveBtnFocus)
                             .clip(RoundedCornerShape(18.dp))
                             .background(if (saveFoc) TvColors.FocusFill else TvColors.Red)
                             .tvClickable(onFocusChange = { saveFoc = it }) {
                                 val finalName = customName.trim().ifBlank { "Kids" }
                                 val age = ageTiers[selectedAgeIdx]
                                 if (dialogModeKid != null) {
-                                    onUpdateKidsProfile(dialogModeKid.id, finalName, selectedAvatarIdx, age)
+                                    onUpdateKidsProfile(dialogModeKid.id, finalName, selectedAvatarIdx, age, selectedParentId)
                                 } else if (dialogModeParent != null) {
-                                    onCreateKidsProfile(dialogModeParent.id, finalName, selectedAvatarIdx, age)
+                                    onCreateKidsProfile(selectedParentId, finalName, selectedAvatarIdx, age)
                                 }
                                 addKidsParent = null
                                 editKidsTarget = null

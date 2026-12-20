@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -204,76 +205,82 @@ fun TvSearchScreen(
             Spacer(Modifier.width(12.dp))
 
             var pillFocused by remember { mutableStateOf(false) }
-            Row(
+            Box(
                 modifier = Modifier
-                    .width(520.dp)
-                    .height(44.dp)
-                    .focusRequester(pillFocus)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(
-                        when {
-                            isVoiceListening -> Color(0xFF232328)
-                            pillFocused -> TvColors.FocusFill
-                            else -> Color(0xFF26262A)
-                        }
-                    )
-                    .onPreviewKeyEvent { ev ->
-                        if (!state.showKeyboard && ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
-                            ev.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && state.shelves.isNotEmpty()
-                        ) {
-                            uiScope.launch {
-                                resultsListState.animateScrollToItem(0)
-                                repeat(8) {
-                                    withFrameNanos {}
-                                    if (runCatching { firstResultFocus.requestFocus() }.isSuccess) return@launch
-                                }
-                            }
-                            return@onPreviewKeyEvent true
-                        }
-                        false
-                    }
-                    .tvClickable(onFocusChange = { pillFocused = it }) {
-                        if (isVoiceListening) {
-                            onCancelVoiceSearch()
-                        } else {
-                            lastCardFocus = null
-                            onSetKeyboardVisible(true)
-                        }
-                    }
-                    .padding(horizontal = 20.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .weight(1f)
+                    .padding(end = 16.dp),
+                contentAlignment = Alignment.CenterStart
             ) {
-                if (!state.showKeyboard && !isVoiceListening) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = null,
-                        tint = if (pillFocused) TvColors.FocusText else TvColors.TextSecondary,
-                        modifier = Modifier.size(18.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 520.dp)
+                        .height(44.dp)
+                        .focusRequester(pillFocus)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(
+                            when {
+                                isVoiceListening -> Color(0xFF232328)
+                                pillFocused -> TvColors.FocusFill
+                                else -> Color(0xFF26262A)
+                            }
+                        )
+                        .onPreviewKeyEvent { ev ->
+                            if (!state.showKeyboard && ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
+                                ev.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && state.shelves.isNotEmpty()
+                            ) {
+                                uiScope.launch {
+                                    resultsListState.animateScrollToItem(0)
+                                    repeat(8) {
+                                        withFrameNanos {}
+                                        if (runCatching { firstResultFocus.requestFocus() }.isSuccess) return@launch
+                                    }
+                                }
+                                return@onPreviewKeyEvent true
+                            }
+                            false
+                        }
+                        .tvClickable(onFocusChange = { pillFocused = it }) {
+                            if (isVoiceListening) {
+                                onCancelVoiceSearch()
+                            } else {
+                                lastCardFocus = null
+                                onSetKeyboardVisible(true)
+                            }
+                        }
+                        .padding(horizontal = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (!state.showKeyboard && !isVoiceListening) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = null,
+                            tint = if (pillFocused) TvColors.FocusText else TvColors.TextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    val displayText = when {
+                        isVoiceListening && voicePartialText.isNotBlank() -> voicePartialText
+                        isVoiceListening -> "Speak now..."
+                        state.query.isNotEmpty() -> state.query
+                        else -> "Voice search"
+                    }
+                    Text(
+                        text = displayText,
+                        color = when {
+                            isVoiceListening -> Color.White
+                            pillFocused -> TvColors.FocusText
+                            state.query.isNotEmpty() -> Color.White
+                            else -> Color(0xFF8E8E93)
+                        },
+                        fontSize = 17.sp,
+                        fontWeight = if (isVoiceListening) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.width(10.dp))
                 }
-                val displayText = when {
-                    isVoiceListening && voicePartialText.isNotBlank() -> voicePartialText
-                    isVoiceListening -> "Speak now..."
-                    state.query.isNotEmpty() -> state.query
-                    else -> "Voice search"
-                }
-                Text(
-                    text = displayText,
-                    color = when {
-                        isVoiceListening -> Color.White
-                        pillFocused -> TvColors.FocusText
-                        state.query.isNotEmpty() -> Color.White
-                        else -> Color(0xFF8E8E93)
-                    },
-                    fontSize = 17.sp,
-                    fontWeight = if (isVoiceListening) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
-
-            Spacer(Modifier.weight(1f))
 
             if (isVoiceListening) {
                 Row(

@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -104,50 +105,54 @@ fun TvSidebar(
         }
     }
 
+    val showLabels = isExpanded && width > 120.dp
+
     Column(
         modifier = Modifier
             .width(width)
             .fillMaxHeight()
+            .clipToBounds()
             .background(TvColors.Background)
             .onFocusChanged { st ->
                 rawHasFocus = st.hasFocus
             }
             .padding(vertical = 10.dp, horizontal = 10.dp),
-        horizontalAlignment = if (isExpanded) Alignment.Start else Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Profile switcher at top (matches official TV app)
         var profileFocused by remember { mutableStateOf(false) }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
+                .height(40.dp)
+                .clip(RoundedCornerShape(10.dp))
                 .background(if (profileFocused) TvColors.FocusFill else Color.Transparent)
                 .tvClickable(onFocusChange = { profileFocused = it }) { onProfileClick() }
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = if (showLabels) 10.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (isExpanded) Arrangement.Start else Arrangement.Center
+            horizontalArrangement = if (showLabels) Arrangement.Start else Arrangement.Center
         ) {
             Box(
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(28.dp)
                     .clip(CircleShape)
                     .background(Color(0xFF28282E)),
                 contentAlignment = Alignment.Center
             ) {
                 if (activeKidsProfile != null) {
-                    KidsProfileBadgeAvatar(avatarIndex = activeKidsProfile.avatarIndex, size = 30.dp, iconSize = 16.dp)
+                    KidsProfileBadgeAvatar(avatarIndex = activeKidsProfile.avatarIndex, size = 28.dp, iconSize = 15.dp)
                 } else if (account != null && !account.avatarUrl.isNullOrBlank()) {
                     AsyncImage(
                         model = account.avatarUrl,
                         contentDescription = account.name,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(30.dp)
+                        modifier = Modifier.size(28.dp)
                     )
                 } else {
-                    Icon(Icons.Default.Person, null, tint = TvColors.TextPrimary, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Person, null, tint = TvColors.TextPrimary, modifier = Modifier.size(17.dp))
                 }
             }
-            if (isExpanded) {
+            if (showLabels) {
                 Spacer(Modifier.width(12.dp))
                 Text(
                     text = activeKidsProfile?.name ?: if (isGuest || account == null) "Guest" else account.name.ifBlank { "Profile" },
@@ -155,6 +160,7 @@ fun TvSidebar(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -174,7 +180,7 @@ fun TvSidebar(
                 SidebarNavItem(
                     section = sec,
                     isSelected = selectedSection == sec,
-                    isExpanded = isExpanded,
+                    isExpanded = showLabels,
                     autoSelectActive = settledHasFocus && !overlayActive,
                     isPriority = true,
                     itemHeight = 36.dp,
@@ -196,7 +202,7 @@ fun TvSidebar(
                 SidebarNavItem(
                     section = sec,
                     isSelected = selectedSection == sec,
-                    isExpanded = isExpanded,
+                    isExpanded = showLabels,
                     autoSelectActive = settledHasFocus && !overlayActive,
                     isPriority = false,
                     itemHeight = 32.dp,
@@ -214,7 +220,7 @@ fun TvSidebar(
             SidebarNavItem(
                 section = TvSidebarSection.SETTINGS,
                 isSelected = selectedSection == TvSidebarSection.SETTINGS,
-                isExpanded = isExpanded,
+                isExpanded = showLabels,
                 autoSelectActive = settledHasFocus && !overlayActive,
                 isPriority = false,
                 itemHeight = 36.dp,
@@ -291,14 +297,19 @@ private fun SidebarNavItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (isExpanded) Arrangement.Start else Arrangement.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = section.label,
-            tint = tint,
-            modifier = Modifier.size(21.dp)
-        )
+        Box(
+            modifier = Modifier.size(28.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = section.label,
+                tint = tint,
+                modifier = Modifier.size(21.dp)
+            )
+        }
         if (isExpanded) {
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Text(
                 text = section.label,
                 color = tint,
@@ -309,6 +320,7 @@ private fun SidebarNavItem(
                     else -> FontWeight.Normal
                 },
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
         }

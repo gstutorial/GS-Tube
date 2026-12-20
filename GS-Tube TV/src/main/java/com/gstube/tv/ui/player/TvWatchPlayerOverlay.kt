@@ -122,11 +122,15 @@ fun TvWatchPlayerOverlay(
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubTargetMs by remember { mutableLongStateOf(0L) }
     var savedMessage by remember { mutableStateOf<String?>(null) }
+    var returnFocusDrawer by remember { mutableStateOf(PlayerSideDrawer.NONE) }
 
     val rootFocus = remember { FocusRequester() }
     val playPauseFocus = remember { FocusRequester() }
     val seekerFocus = remember { FocusRequester() }
     val relatedFirstFocus = remember { FocusRequester() }
+    val drawerFirstFocus = remember { FocusRequester() }
+    val commentsBtnFocus = remember { FocusRequester() }
+    val settingsBtnFocus = remember { FocusRequester() }
     var rootDirectFocus by remember { mutableStateOf(false) }
 
     fun touchHud() {
@@ -161,14 +165,35 @@ fun TvWatchPlayerOverlay(
                     if (runCatching { relatedFirstFocus.requestFocus() }.isSuccess) return@LaunchedEffect
                 }
             }
+            activeDrawer != PlayerSideDrawer.NONE -> {
+                repeat(16) {
+                    withFrameNanos {}
+                    if (runCatching { drawerFirstFocus.requestFocus() }.isSuccess) return@LaunchedEffect
+                }
+            }
             hudVisible && activeDrawer == PlayerSideDrawer.NONE -> {
+                val targetBtn = when (returnFocusDrawer) {
+                    PlayerSideDrawer.COMMENTS -> commentsBtnFocus
+                    PlayerSideDrawer.SETTINGS -> settingsBtnFocus
+                    else -> playPauseFocus
+                }
+                returnFocusDrawer = PlayerSideDrawer.NONE
                 repeat(18) {
                     withFrameNanos {}
-                    if (runCatching { playPauseFocus.requestFocus() }.isSuccess) return@LaunchedEffect
+                    if (runCatching { targetBtn.requestFocus() }.isSuccess) return@LaunchedEffect
                 }
             }
             !hudVisible && !playerScrolledDown && activeDrawer == PlayerSideDrawer.NONE -> {
                 runCatching { rootFocus.requestFocus() }
+            }
+        }
+    }
+
+    LaunchedEffect(activeDrawer, state.comments.size) {
+        if (!state.isInPip && activeDrawer == PlayerSideDrawer.COMMENTS && state.comments.isNotEmpty()) {
+            repeat(6) {
+                withFrameNanos {}
+                if (runCatching { drawerFirstFocus.requestFocus() }.isSuccess) return@LaunchedEffect
             }
         }
     }
@@ -293,17 +318,22 @@ fun TvWatchPlayerOverlay(
             .background(Color.Black)
             .focusRequester(rootFocus)
             .onFocusChanged { rootDirectFocus = it.isFocused }
-            .focusable()
+            .focusable(enabled = activeDrawer == PlayerSideDrawer.NONE)
             .onPreviewKeyEvent { ev ->
                 if (ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
                     val kc = ev.nativeKeyEvent.keyCode
-                    if (kc == KeyEvent.KEYCODE_BACK) {
-                        if (activeDrawer != PlayerSideDrawer.NONE) {
-                            runCatching { rootFocus.requestFocus() }
-                            activeDrawer = PlayerSideDrawer.NONE
-                            touchHud()
-                            return@onPreviewKeyEvent true
+                    if (activeDrawer != PlayerSideDrawer.NONE && !state.isInPip) {
+                        touchHud()
+                        when (kc) {
+                            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_DPAD_LEFT -> {
+                                returnFocusDrawer = activeDrawer
+                                activeDrawer = PlayerSideDrawer.NONE
+                                return@onPreviewKeyEvent true
+                            }
+                            KeyEvent.KEYCODE_DPAD_RIGHT -> return@onPreviewKeyEvent true
                         }
+                    }
+                    if (kc == KeyEvent.KEYCODE_BACK) {
                         if (playerScrolledDown) {
                             returnToHudFromRelated()
                             return@onPreviewKeyEvent true
@@ -475,8 +505,8 @@ fun TvWatchPlayerOverlay(
             }
         }
 
-        // Official YouTube TV style HUD Overlay (lightweight instant toggle, zero slide lag)
-        if (hudVisible && !playerScrolledDown && !state.isInPip) {
+        // Official YouTube TV style HUD Overlay (lightweight instant toggle, zero slide lag; unmounted when drawer open so focus stays trapped in drawer)
+        if (hudVisible && !playerScrolledDown && !state.isInPip && activeDrawer == PlayerSideDrawer.NONE) {
             Box(modifier = Modifier.fillMaxSize()) {
                 // Top gradient + Title / Channel / Views / Age
                 Column(
@@ -643,7 +673,8 @@ fun TvWatchPlayerOverlay(
                             .fillMaxWidth()
                             .padding(horizontal = 44.dp)
                             .onPreviewKeyEvent { ev ->
-                                if (ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
+                                if (activeDrawer == PlayerSideDrawer.NONE &&
+                                    ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
                                     ev.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_DOWN
                                 ) {
                                     openRelatedView()
@@ -737,12 +768,18 @@ fun TvWatchPlayerOverlay(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             PlayerGlassIconBtn(Icons.Default.ThumbUp, "Like", active = details?.likeStatus == 1, size = 38.dp) {
-                                touchHud(); controller.toggleLike()
+                                touchHud(); controller.toggleLike { savedMessage = it }
                             }
                             PlayerGlassIconBtn(Icons.Default.ThumbDown, "Dislike", active = details?.likeStatus == 2, size = 38.dp) {
-                                touchHud(); controller.toggleDislike()
+                                touchHud(); controller.toggleDislike { savedMessage = it }
                             }
-                            PlayerGlassIconBtn(Icons.Default.ChatBubbleOutline, "Comments", active = activeDrawer == PlayerSideDrawer.COMMENTS, size = 38.dp) {
+                            PlayerGlassIconBtn(
+                                icon = Icons.Default.ChatBubbleOutline,
+                                desc = "Comments",
+                                active = activeDrawer == PlayerSideDrawer.COMMENTS,
+                                size = 38.dp,
+                                modifier = Modifier.focusRequester(commentsBtnFocus)
+                            ) {
                                 touchHud()
                                 activeDrawer = if (activeDrawer == PlayerSideDrawer.COMMENTS) PlayerSideDrawer.NONE else PlayerSideDrawer.COMMENTS
                             }
@@ -774,7 +811,13 @@ fun TvWatchPlayerOverlay(
                                 if (state.selectedSubtitleLabel != "Off" || firstSub == null) controller.selectSubtitleTrack(null)
                                 else controller.selectSubtitleTrack(firstSub)
                             }
-                            PlayerGlassIconBtn(Icons.Default.Settings, "Player Settings", active = activeDrawer == PlayerSideDrawer.SETTINGS, size = 38.dp) {
+                            PlayerGlassIconBtn(
+                                icon = Icons.Default.Settings,
+                                desc = "Player Settings",
+                                active = activeDrawer == PlayerSideDrawer.SETTINGS,
+                                size = 38.dp,
+                                modifier = Modifier.focusRequester(settingsBtnFocus)
+                            ) {
                                 touchHud()
                                 activeDrawer = if (activeDrawer == PlayerSideDrawer.SETTINGS) PlayerSideDrawer.NONE else PlayerSideDrawer.SETTINGS
                             }
@@ -842,18 +885,44 @@ fun TvWatchPlayerOverlay(
             exit = slideOutHorizontally { it },
             modifier = Modifier.align(Alignment.CenterEnd)
         ) {
+            fun closeDrawerAndRestoreButton() {
+                val prev = activeDrawer
+                returnFocusDrawer = prev
+                activeDrawer = PlayerSideDrawer.NONE
+                touchHud()
+            }
+
             Box(
                 modifier = Modifier
                     .width(420.dp)
                     .fillMaxHeight()
                     .background(Color(0xF2151519))
                     .border(1.dp, Color(0x22FFFFFF))
+                    .onPreviewKeyEvent { ev ->
+                        if (ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
+                            touchHud()
+                            when (ev.nativeKeyEvent.keyCode) {
+                                KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_DPAD_LEFT -> {
+                                    closeDrawerAndRestoreButton()
+                                    return@onPreviewKeyEvent true
+                                }
+                                KeyEvent.KEYCODE_DPAD_RIGHT -> return@onPreviewKeyEvent true
+                            }
+                        }
+                        false
+                    }
                     .padding(24.dp)
             ) {
                 when (activeDrawer) {
                     PlayerSideDrawer.DESCRIPTION -> {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             item {
+                                DrawerOptionRow(
+                                    label = "Close Description (◀ / Back)",
+                                    selected = false,
+                                    modifier = Modifier.focusRequester(drawerFirstFocus)
+                                ) { closeDrawerAndRestoreButton() }
+                                Spacer(Modifier.height(10.dp))
                                 Text("Description", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(6.dp))
                                 Text(details?.title ?: curVideo.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -885,12 +954,23 @@ fun TvWatchPlayerOverlay(
                                 }
                             }
                             item {
-                                Text(
-                                    details?.description?.takeIf { it.isNotBlank() } ?: "No description provided.",
-                                    color = TvColors.TextSecondary,
-                                    fontSize = 13.sp,
-                                    lineHeight = 19.sp
-                                )
+                                var descFoc by remember { mutableStateOf(false) }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (descFoc) Color(0xFF26262E) else Color(0xFF1C1C21))
+                                        .border(1.dp, if (descFoc) Color.White else Color.Transparent, RoundedCornerShape(10.dp))
+                                        .tvClickable(onFocusChange = { descFoc = it }) {}
+                                        .padding(12.dp)
+                                ) {
+                                    Text(
+                                        details?.description?.takeIf { it.isNotBlank() } ?: "No description provided.",
+                                        color = TvColors.TextSecondary,
+                                        fontSize = 13.sp,
+                                        lineHeight = 19.sp
+                                    )
+                                }
                             }
                         }
                     }
@@ -898,14 +978,44 @@ fun TvWatchPlayerOverlay(
                     PlayerSideDrawer.COMMENTS -> {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             item {
-                                Text("Comments (${state.comments.size})", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Comments (${state.comments.size})", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                    Text("◀ Close", color = TvColors.TextSecondary, fontSize = 12.sp)
+                                }
+                                if (state.commentsLoading && state.comments.isEmpty()) {
+                                    Spacer(Modifier.height(10.dp))
+                                    DrawerOptionRow(
+                                        label = "Loading comments...",
+                                        selected = false,
+                                        modifier = Modifier.focusRequester(drawerFirstFocus)
+                                    ) { closeDrawerAndRestoreButton() }
+                                } else if (state.comments.isEmpty()) {
+                                    Spacer(Modifier.height(10.dp))
+                                    DrawerOptionRow(
+                                        label = "No comments available • Close",
+                                        selected = false,
+                                        modifier = Modifier.focusRequester(drawerFirstFocus)
+                                    ) { closeDrawerAndRestoreButton() }
+                                }
                             }
-                            itemsIndexed(state.comments, key = { idx, c -> "${c.id}_$idx" }) { _, c ->
+                            itemsIndexed(state.comments, key = { idx, c -> "${c.id}_$idx" }) { idx, c ->
+                                var cFoc by remember { mutableStateOf(false) }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .then(if (idx == 0) Modifier.focusRequester(drawerFirstFocus) else Modifier)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(Color(0xFF1E1E24))
+                                        .background(if (cFoc) Color(0xFF282832) else Color(0xFF1E1E24))
+                                        .border(
+                                            width = if (cFoc) 2.dp else 0.dp,
+                                            color = if (cFoc) Color.White else Color.Transparent,
+                                            shape = RoundedCornerShape(10.dp)
+                                        )
+                                        .tvClickable(onFocusChange = { cFoc = it }) {}
                                         .padding(12.dp)
                                 ) {
                                     AsyncImage(
@@ -916,9 +1026,19 @@ fun TvWatchPlayerOverlay(
                                     )
                                     Spacer(Modifier.width(10.dp))
                                     Column {
-                                        Text("${c.author} • ${c.publishedDate.orEmpty()}", color = TvColors.TextSecondary, fontSize = 12.sp)
+                                        Text("${c.author} • ${c.publishedDate.orEmpty()}", color = if (cFoc) Color.White else TvColors.TextSecondary, fontSize = 12.sp)
                                         Spacer(Modifier.height(3.dp))
                                         Text(c.message, color = Color.White, fontSize = 13.sp, lineHeight = 18.sp)
+                                    }
+                                }
+                            }
+                            state.nextCommentsKey?.let { nextKey ->
+                                item("load_more_comments") {
+                                    DrawerOptionRow(
+                                        label = if (state.commentsLoading) "Loading more comments..." else "Load more comments",
+                                        selected = false
+                                    ) {
+                                        if (!state.commentsLoading) controller.loadComments(nextKey, reset = false)
                                     }
                                 }
                             }
@@ -928,12 +1048,23 @@ fun TvWatchPlayerOverlay(
                     PlayerSideDrawer.SETTINGS -> {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             item {
-                                Text("Playback Settings", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Playback Settings", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                    Text("◀ Close", color = TvColors.TextSecondary, fontSize = 12.sp)
+                                }
                                 Spacer(Modifier.height(8.dp))
                                 Text("Video Quality (Active: ${state.selectedVideoLabel})", color = TvColors.TextSecondary, fontSize = 13.sp)
                             }
                             item {
-                                DrawerOptionRow("Auto (Highest Quality)", state.selectedVideoLabel == "Auto") {
+                                DrawerOptionRow(
+                                    label = "Auto (Highest Quality)",
+                                    selected = state.selectedVideoLabel == "Auto",
+                                    modifier = Modifier.focusRequester(drawerFirstFocus)
+                                ) {
                                     controller.selectVideoQuality(null)
                                 }
                             }
@@ -991,10 +1122,15 @@ fun TvWatchPlayerOverlay(
 }
 
 @Composable
-private fun DrawerOptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun DrawerOptionRow(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     var focused by remember { mutableStateOf(false) }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(if (focused) TvColors.FocusFill else Color(0xFF202026))

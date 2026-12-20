@@ -375,6 +375,7 @@ private fun GSTubeTvAppRoot(
             ProfilePickerScreen(
                 accounts = accounts,
                 kidsProfiles = settings.kidsProfiles,
+                defaultKidsParentAccountId = settings.defaultKidsParentAccountId,
                 pairingCode = pairingCode,
                 onSelectAccount = { vm.selectProfileAndEnter(it) },
                 onSelectKidsProfile = { vm.selectKidsProfileAndEnter(it) },
@@ -384,8 +385,8 @@ private fun GSTubeTvAppRoot(
                 onCreateKidsProfile = { pid, name, avIdx, age ->
                     vm.createKidsProfileForAccount(pid, name, avIdx, age)
                 },
-                onUpdateKidsProfile = { id, name, avIdx, age ->
-                    vm.updateKidsProfile(id, name, avIdx, age)
+                onUpdateKidsProfile = { id, name, avIdx, age, parentId ->
+                    vm.updateKidsProfile(id, name, avIdx, age, parentId)
                 },
                 onRemoveKidsProfile = { vm.deleteKidsProfile(it) },
                 onRemoveAccount = { vm.removeAccount(it) }
@@ -527,6 +528,11 @@ private fun GSTubeTvAppRoot(
                                     prefs = vm.prefs,
                                     updateState = updateState,
                                     wifiRemoteState = wifiRemoteState,
+                                    accounts = accounts,
+                                    selectedAccount = selectedAccount,
+                                    isGuest = isGuest,
+                                    onSetLandingSection = { vm.setLandingSectionForCurrentAccount(it) },
+                                    onSetDefaultKidsParent = { vm.setDefaultKidsParentAccount(it) },
                                     onChangeNewsLocation = { c, s -> vm.setNewsLocation(c, s) },
                                     onToggleDialRemote = { vm.dialRemoteManager.setEnabled(it) },
                                     onRefreshTvLinkCode = { vm.dialRemoteManager.refreshPairingCode() },
