@@ -1,6 +1,19 @@
 {
   "package": {
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/latest/download/GSTube-arm64-v8a-release.apk"
+    "downloadUrlList_arm64-v8a": [
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.7-tv1.0.7/GSTube_Mobile_v1.0.7-arm64-v8a-release.apk"
+    ],
+    "downloadUrlList_armeabi-v7a": [
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.7-tv1.0.7/GSTube_Mobile_v1.0.7-armeabi-v7a-release.apk"
+    ],
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.7-tv1.0.7/GSTube_Mobile_v1.0.7-universal-release.apk"
+  },
+  "1.0.7": {
+    "versionCode": 8,
+    "changelog": [
+      "TV playback codec fallback, shorter Search pill, Assam/India News, Subs/Channel UI & VirusTotal CI releases",
+      "fix(tv): align DPAD_LEFT/RIGHT directions on update popup buttons"
+    ]
   },
   "1.0.6": {
     "versionCode": 7,
@@ -43,12 +56,6 @@
   },
   "1.0.2": {
     "versionCode": 3,
-    "changelog": [
-      "Synced SmartTube engine & YouTube InnerTube API fixes"
-    ]
-  },
-  "1.0.1": {
-    "versionCode": 2,
     "changelog": [
       "Synced SmartTube engine & YouTube InnerTube API fixes"
     ]
