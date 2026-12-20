@@ -1,12 +1,22 @@
 {
   "package": {
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.7-tv1.0.7/GSTube_Mobile_v1.0.7-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.8-tv1.0.8/GSTube_Mobile_v1.0.8-arm64-v8a-release.apk"
     ],
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.7-tv1.0.7/GSTube_Mobile_v1.0.7-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.8-tv1.0.8/GSTube_Mobile_v1.0.8-armeabi-v7a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.7-tv1.0.7/GSTube_Mobile_v1.0.7-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.8-tv1.0.8/GSTube_Mobile_v1.0.8-universal-release.apk"
+  },
+  "1.0.8": {
+    "versionCode": 9,
+    "changelog": [
+      "GS Tube Mobile v1.0.8 synced with latest SmartTube InnerTube & SABR engine",
+      "35e610d fix(DialServer): use less conflicting port",
+      "03e17e3 feat(SABR): cumulative SABR fixes taken from electriceel fork; update MediaServiceCore; update SharedModules",
+      "f611787 fix: Keep loading channel uploads when Shorts are hidden (#6624); update MediaServiceCore",
+      "6b83416 fix(BackupAndRestoreManager): enable storage access on API 30+; update SharedModules"
+    ]
   },
   "1.0.7": {
     "versionCode": 8,
@@ -50,12 +60,6 @@
   },
   "1.0.3": {
     "versionCode": 4,
-    "changelog": [
-      "Synced SmartTube engine & YouTube InnerTube API fixes"
-    ]
-  },
-  "1.0.2": {
-    "versionCode": 3,
     "changelog": [
       "Synced SmartTube engine & YouTube InnerTube API fixes"
     ]
