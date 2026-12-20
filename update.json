@@ -1,12 +1,22 @@
 {
   "package": {
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.8-tv1.0.8/GSTube_Mobile_v1.0.8-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.9-tv1.0.9/GSTube_Mobile_v1.0.9-arm64-v8a-release.apk"
     ],
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.8-tv1.0.8/GSTube_Mobile_v1.0.8-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.9-tv1.0.9/GSTube_Mobile_v1.0.9-armeabi-v7a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.8-tv1.0.8/GSTube_Mobile_v1.0.8-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.9-tv1.0.9/GSTube_Mobile_v1.0.9-universal-release.apk"
+  },
+  "1.0.9": {
+    "versionCode": 10,
+    "changelog": [
+      "GS Tube Mobile v1.0.9 synced with latest SmartTube InnerTube & SABR engine",
+      "011d23a bump 33.02",
+      "1f65878 feat(SABR): redirects, session renewal and ANDROID_VR fix from electriceel fork",
+      "5e55418 chore: update MediaServiceCore",
+      "35e610d fix(DialServer): use less conflicting port"
+    ]
   },
   "1.0.8": {
     "versionCode": 9,
@@ -56,12 +66,6 @@
       "1698acd30 fix(SplashPresenter): warm up reorder and post without a delay",
       "860c0b58f chore: update MediaServiceCore",
       "13de83189 bump 32.98"
-    ]
-  },
-  "1.0.3": {
-    "versionCode": 4,
-    "changelog": [
-      "Synced SmartTube engine & YouTube InnerTube API fixes"
     ]
   }
 }
