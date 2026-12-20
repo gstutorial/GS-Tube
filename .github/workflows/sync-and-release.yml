@@ -229,10 +229,12 @@ jobs:
           vt_key = os.environ.get("VIRUSTOTAL_API_KEY", "").strip()
           ts = int(time.time())
 
-          def git_changes(path_filter):
+          def git_changes(path_filter, exclude_re=None):
               try:
+                  exact = subprocess.run(["git", "describe", "--tags", "--exact-match", "HEAD"], capture_output=True, text=True)
+                  base_ref = "HEAD^" if exact.returncode == 0 else "HEAD"
                   last_tag = subprocess.check_output(
-                      ["git", "describe", "--tags", "--abbrev=0"],
+                      ["git", "describe", "--tags", "--abbrev=0", base_ref],
                       text=True, stderr=subprocess.DEVNULL
                   ).strip()
                   rev_range = f"{last_tag}..HEAD"
@@ -240,8 +242,16 @@ jobs:
                   rev_range = "-n5"
               try:
                   cmd = ["git", "log", "--no-merges", "--pretty=format:%s", rev_range, "--"] + path_filter
-                  lines = [l.strip() for l in subprocess.check_output(cmd, text=True).splitlines() if l.strip() and not l.startswith("chore: auto-sync")]
-                  return lines[:8]
+                  out = []
+                  for l in subprocess.check_output(cmd, text=True).splitlines():
+                      s = l.strip()
+                      if not s or s.startswith("chore: auto-sync"):
+                          continue
+                      if exclude_re and __import__("re").search(exclude_re, s, __import__("re").I):
+                          continue
+                      if s not in out:
+                          out.append(s)
+                  return out[:8]
               except Exception:
                   return []
 
@@ -254,11 +264,18 @@ jobs:
                   ).splitlines() if l.strip()
               ]
 
-          mob_commits = git_changes(["app/", "build.gradle"])
-          tv_commits = git_changes(["GS-Tube TV/", "build.gradle", "settings.gradle"])
+          # Strictly isolate Mobile vs TV commit notes so TV fixes never appear under Mobile (and vice versa)
+          mob_commits = git_changes(
+              ["app/src/"],
+              exclude_re=r"\bfix\(tv\)|\bfeat\(tv\)|\bGS-Tube TV\b|\bAndroid TV\b|^TV\b"
+          )
+          tv_commits = git_changes(
+              ["GS-Tube TV/"],
+              exclude_re=r"\bfix\(mobile\)|\bfeat\(mobile\)|^Mobile\b"
+          )
 
           mob_notes = mob_commits[:5] if mob_commits else [
-              f"GS Tube Mobile v{mob_vn} synced with SmartTube InnerTube & SABR engine",
+              f"GS Tube Mobile v{mob_vn} synced with latest SmartTube InnerTube & SABR engine",
               *upstream_notes[:4]
           ]
           tv_notes = tv_commits[:5] if tv_commits else [
