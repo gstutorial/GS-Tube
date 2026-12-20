@@ -104,7 +104,7 @@ fun TvBrandHeader(
         Spacer(Modifier.width(12.dp))
 
         var searchFocused by remember { mutableStateOf(false) }
-        val maxSearchWidth = if (!backgroundTrackTitle.isNullOrBlank()) 240.dp else 340.dp
+        val maxSearchWidth = if (!backgroundTrackTitle.isNullOrBlank()) 185.dp else 250.dp
         Row(
             modifier = Modifier
                 .weight(1f)
@@ -117,10 +117,9 @@ fun TvBrandHeader(
             ) {
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = maxSearchWidth)
+                        .width(maxSearchWidth)
                         .height(44.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(22.dp))
                     .background(if (searchFocused) TvColors.FocusFill else Color(0xFF232326))
                     .tvClickable(onFocusChange = { searchFocused = it }) { onSearchBarClick() }
                     .padding(horizontal = 18.dp),

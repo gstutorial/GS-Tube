@@ -1,6 +1,7 @@
 package com.gstube.tv.ui.screens
 
 import android.view.KeyEvent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -26,7 +27,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.CircularProgressIndicator
@@ -468,14 +471,65 @@ fun TvChannelOverlay(
     watchProgressMap: Map<String, Float>,
     isTopOverlayOpen: Boolean = false,
     onClose: () -> Unit,
+    onToggleSubscribe: () -> Unit = {},
     onCardFocused: (VideoCardItem) -> Unit,
     onItemClick: (VideoCardItem, List<VideoCardItem>) -> Unit
 ) {
+    BackHandler { onClose() }
+
+    val backFocus = remember { FocusRequester() }
+    val playAllFocus = remember { FocusRequester() }
+    val subscribeFocus = remember { FocusRequester() }
     val firstFocus = remember { FocusRequester() }
     var lastCardFocus by remember { mutableStateOf<FocusRequester?>(null) }
-    LaunchedEffect(state.shelves.isNotEmpty(), state.isLoading, isTopOverlayOpen) {
-        if (!isTopOverlayOpen && !state.isLoading && state.shelves.isNotEmpty()) {
-            val target = lastCardFocus ?: firstFocus
+    var activeTab by remember(state.channelId) { mutableStateOf("All") }
+    var focusedShelfRowIdx by remember { mutableStateOf(0) }
+    var focusedShelfColIdx by remember { mutableStateOf(0) }
+
+    val tabs = remember(state.shelves) {
+        val list = mutableListOf("All")
+        if (state.shelves.any { s -> s.items.any { !it.isShorts && !it.isPlaylist } }) list.add("Videos")
+        if (state.shelves.any { s -> s.title.contains("short", true) || s.items.any { it.isShorts } }) list.add("Shorts")
+        if (state.shelves.any { s -> s.title.contains("playlist", true) || s.items.any { it.isPlaylist } }) list.add("Playlists")
+        list
+    }
+    val tabFocusMap = remember(tabs) { tabs.associateWith { FocusRequester() } }
+
+    val displayedShelves = remember(state.shelves, activeTab) {
+        when (activeTab) {
+            "Videos" -> state.shelves.mapNotNull { s ->
+                val v = s.items.filter { !it.isShorts && !it.isPlaylist }
+                if (v.isEmpty()) null else s.copy(items = v)
+            }
+            "Shorts" -> state.shelves.mapNotNull { s ->
+                val sh = s.items.filter { it.isShorts || s.title.contains("short", true) }
+                if (sh.isEmpty()) null else s.copy(items = sh)
+            }
+            "Playlists" -> state.shelves.mapNotNull { s ->
+                val pl = s.items.filter { it.isPlaylist || s.title.contains("playlist", true) }
+                if (pl.isEmpty()) null else s.copy(items = pl)
+            }
+            else -> state.shelves
+        }
+    }
+    val allPlayable = remember(displayedShelves) {
+        displayedShelves.flatMap { it.items }.filter { !it.videoId.isNullOrBlank() && !it.isPlaylist && !it.isChannel }
+    }
+
+    LaunchedEffect(activeTab) {
+        lastCardFocus = null
+        focusedShelfRowIdx = 0
+        focusedShelfColIdx = 0
+    }
+
+    LaunchedEffect(displayedShelves.isNotEmpty(), state.isLoading, isTopOverlayOpen) {
+        if (!isTopOverlayOpen && !state.isLoading) {
+            val target = when {
+                displayedShelves.isNotEmpty() -> lastCardFocus ?: firstFocus
+                allPlayable.isNotEmpty() -> playAllFocus
+                !state.channelId.isNullOrBlank() -> subscribeFocus
+                else -> backFocus
+            }
             repeat(10) {
                 withFrameNanos {}
                 if (runCatching { target.requestFocus() }.isSuccess) return@LaunchedEffect
@@ -483,57 +537,412 @@ fun TvChannelOverlay(
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(TvColors.Background)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            var backFocused by remember { mutableStateOf(false) }
+        // Subtle ambient atmospheric top glow matching official YouTube TV channel view
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(320.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color(0xFF282B36), Color(0xFF17181E), TvColors.Background)
+                    )
+                )
+        )
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Top Banner + Compact Back Header + Channel Identity + Pills (official YouTube TV layout)
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(if (backFocused) TvColors.FocusFill else Color(0xFF232328))
-                    .tvClickable(onFocusChange = { backFocused = it }) { onClose() },
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(start = 28.dp, end = 28.dp, top = 18.dp, bottom = 10.dp)
             ) {
-                Icon(Icons.Default.ArrowBack, "Back", tint = if (backFocused) TvColors.FocusText else Color.White)
-            }
-            Spacer(Modifier.width(16.dp))
-            state.avatarUrl?.let { url ->
-                AsyncImage(
-                    model = url,
-                    contentDescription = state.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(48.dp).clip(CircleShape)
-                )
-                Spacer(Modifier.width(14.dp))
-            }
-            Text(state.title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        }
+                // Optional right-aligned rounded channel banner like off_ch_visit.png
+                state.bannerUrl?.takeIf { it.isNotBlank() }?.let { bUrl ->
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .fillMaxWidth(0.62f)
+                            .height(114.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                    ) {
+                        AsyncImage(
+                            model = bUrl,
+                            contentDescription = "${state.title} banner",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().alpha(0.88f)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = listOf(Color(0xEE181A20), Color(0x44181A20), Color.Transparent)
+                                    )
+                                )
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(Color.Transparent, Color(0xBB14151A))
+                                    )
+                                )
+                        )
+                    }
+                }
 
-        if (state.isLoading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = TvColors.Red)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Top Back Pill Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        var backFocused by remember { mutableStateOf(false) }
+                        Box(
+                            modifier = Modifier
+                                .focusRequester(backFocus)
+                                .scale(if (backFocused) 1.08f else 1f)
+                                .onPreviewKeyEvent { ev ->
+                                    if (ev.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+                                    when (ev.nativeKeyEvent.keyCode) {
+                                        KeyEvent.KEYCODE_DPAD_UP,
+                                        KeyEvent.KEYCODE_DPAD_LEFT,
+                                        KeyEvent.KEYCODE_DPAD_RIGHT -> true
+                                        KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                            val downTarget = if (allPlayable.isNotEmpty()) playAllFocus else subscribeFocus
+                                            runCatching { downTarget.requestFocus() }
+                                            true
+                                        }
+                                        else -> false
+                                    }
+                                }
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(if (backFocused) TvColors.FocusFill else Color(0x6623232A))
+                                .tvClickable(onFocusChange = { backFocused = it }) { onClose() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.ArrowBack,
+                                contentDescription = "Back",
+                                tint = if (backFocused) TvColors.FocusText else Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    // Channel Avatar + Name + @Handle • Subscribers + Tagline
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(66.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF28282E))
+                                .border(1.5.dp, Color(0x33FFFFFF), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (!state.avatarUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = state.avatarUrl,
+                                    contentDescription = state.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Text(
+                                    state.title.take(1).uppercase(),
+                                    color = Color.White,
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.width(16.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = state.title,
+                                color = Color.White,
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            val metaLine = listOfNotNull(
+                                state.handle?.takeIf { it.isNotBlank() },
+                                state.subscriberCount?.takeIf { it.isNotBlank() }
+                            ).joinToString(" • ")
+                            if (metaLine.isNotBlank()) {
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    text = metaLine,
+                                    color = Color(0xFFBDBDC5),
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            state.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = desc,
+                                    color = Color(0xFFD4D4DC),
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.fillMaxWidth(0.72f)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    // Action Pills ("Play all" + "Subscribe/Subscribed") & Category Tabs ("All", "Videos", "Shorts", "Playlists")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        val hasChannelId = !state.channelId.isNullOrBlank()
+                        if (allPlayable.isNotEmpty()) {
+                            var playFocused by remember { mutableStateOf(false) }
+                            Row(
+                                modifier = Modifier
+                                    .focusRequester(playAllFocus)
+                                    .scale(if (playFocused) 1.05f else 1f)
+                                    .onPreviewKeyEvent { ev ->
+                                        if (ev.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+                                        when (ev.nativeKeyEvent.keyCode) {
+                                            KeyEvent.KEYCODE_DPAD_UP -> {
+                                                runCatching { backFocus.requestFocus() }
+                                                true
+                                            }
+                                            KeyEvent.KEYCODE_DPAD_LEFT -> true
+                                            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                                val rightTarget = if (hasChannelId) subscribeFocus else tabFocusMap[tabs.firstOrNull()]
+                                                rightTarget?.let { runCatching { it.requestFocus() } }
+                                                true
+                                            }
+                                            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                                if (displayedShelves.isNotEmpty()) {
+                                                    runCatching { (lastCardFocus ?: firstFocus).requestFocus() }
+                                                }
+                                                true
+                                            }
+                                            else -> false
+                                        }
+                                    }
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(if (playFocused) TvColors.FocusFill else Color(0xFFEBEBF0))
+                                    .tvClickable(onFocusChange = { playFocused = it }) {
+                                        onItemClick(allPlayable.first(), allPlayable)
+                                    }
+                                    .padding(horizontal = 18.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Default.PlayArrow,
+                                    contentDescription = null,
+                                    tint = Color(0xFF0F0F0F),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Play all",
+                                    color = Color(0xFF0F0F0F),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        if (hasChannelId) {
+                            var subFocused by remember { mutableStateOf(false) }
+                            Row(
+                                modifier = Modifier
+                                    .focusRequester(subscribeFocus)
+                                    .scale(if (subFocused) 1.05f else 1f)
+                                    .onPreviewKeyEvent { ev ->
+                                        if (ev.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+                                        when (ev.nativeKeyEvent.keyCode) {
+                                            KeyEvent.KEYCODE_DPAD_UP -> {
+                                                runCatching { backFocus.requestFocus() }
+                                                true
+                                            }
+                                            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                                                if (allPlayable.isNotEmpty()) runCatching { playAllFocus.requestFocus() }
+                                                true
+                                            }
+                                            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                                tabFocusMap[tabs.firstOrNull()]?.let { runCatching { it.requestFocus() } }
+                                                true
+                                            }
+                                            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                                if (displayedShelves.isNotEmpty()) {
+                                                    runCatching { (lastCardFocus ?: firstFocus).requestFocus() }
+                                                }
+                                                true
+                                            }
+                                            else -> false
+                                        }
+                                    }
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(
+                                        when {
+                                            subFocused -> TvColors.FocusFill
+                                            state.isSubscribed -> Color(0x36FFFFFF)
+                                            else -> TvColors.Red
+                                        }
+                                    )
+                                    .tvClickable(onFocusChange = { subFocused = it }) { onToggleSubscribe() }
+                                    .padding(horizontal = 18.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (state.isSubscribed) Icons.Default.NotificationsActive else Icons.Default.Add,
+                                    contentDescription = null,
+                                    tint = if (subFocused) TvColors.FocusText else Color.White,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (state.isSubscribed) "Subscribed" else "Subscribe",
+                                    color = if (subFocused) TvColors.FocusText else Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        if (tabs.size > 1) {
+                            Spacer(Modifier.width(6.dp))
+                            tabs.forEachIndexed { tIdx, tab ->
+                                var tabFocused by remember { mutableStateOf(false) }
+                                val isSel = activeTab == tab
+                                val tabReq = tabFocusMap[tab] ?: FocusRequester()
+                                Box(
+                                    modifier = Modifier
+                                        .focusRequester(tabReq)
+                                        .scale(if (tabFocused) 1.05f else 1f)
+                                        .onPreviewKeyEvent { ev ->
+                                            if (ev.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+                                            when (ev.nativeKeyEvent.keyCode) {
+                                                KeyEvent.KEYCODE_DPAD_UP -> {
+                                                    runCatching { backFocus.requestFocus() }
+                                                    true
+                                                }
+                                                KeyEvent.KEYCODE_DPAD_LEFT -> {
+                                                    if (tIdx > 0) {
+                                                        tabFocusMap[tabs[tIdx - 1]]?.let { runCatching { it.requestFocus() } }
+                                                    } else if (hasChannelId) {
+                                                        runCatching { subscribeFocus.requestFocus() }
+                                                    } else if (allPlayable.isNotEmpty()) {
+                                                        runCatching { playAllFocus.requestFocus() }
+                                                    }
+                                                    true
+                                                }
+                                                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                                    if (tIdx < tabs.lastIndex) {
+                                                        tabFocusMap[tabs[tIdx + 1]]?.let { runCatching { it.requestFocus() } }
+                                                    }
+                                                    true
+                                                }
+                                                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                                    if (displayedShelves.isNotEmpty()) {
+                                                        runCatching { (lastCardFocus ?: firstFocus).requestFocus() }
+                                                    }
+                                                    true
+                                                }
+                                                else -> false
+                                            }
+                                        }
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(
+                                            when {
+                                                tabFocused -> TvColors.FocusFill
+                                                isSel -> Color(0x44FFFFFF)
+                                                else -> Color(0x20FFFFFF)
+                                            }
+                                        )
+                                        .tvClickable(onFocusChange = { tabFocused = it }) {
+                                            activeTab = tab
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 9.dp)
+                                ) {
+                                    Text(
+                                        text = tab,
+                                        color = if (tabFocused) TvColors.FocusText else Color.White,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (isSel || tabFocused) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 32.dp)
-            ) {
-                itemsIndexed(state.shelves, key = { i, s -> "ch_${i}_${s.title}" }) { idx, shelf ->
-                    TvShelfRow(
-                        shelf = shelf,
-                        watchProgressMap = watchProgressMap,
-                        firstCardFocus = if (idx == 0) firstFocus else null,
-                        onCardFocused = onCardFocused,
-                        onCardFocusRequesterReady = { _, req -> lastCardFocus = req },
-                        onItemClick = onItemClick
+
+            if (state.isLoading) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = TvColors.Red)
+                }
+            } else if (displayedShelves.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        "No videos available in this section.",
+                        color = TvColors.TextSecondary,
+                        fontSize = 16.sp
                     )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onPreviewKeyEvent { ev ->
+                            if (ev.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+                            when (ev.nativeKeyEvent.keyCode) {
+                                KeyEvent.KEYCODE_DPAD_UP -> {
+                                    if (focusedShelfRowIdx == 0) {
+                                        val topTarget = when {
+                                            allPlayable.isNotEmpty() -> playAllFocus
+                                            !state.channelId.isNullOrBlank() -> subscribeFocus
+                                            else -> backFocus
+                                        }
+                                        runCatching { topTarget.requestFocus() }
+                                        true
+                                    } else false
+                                }
+                                KeyEvent.KEYCODE_DPAD_LEFT -> focusedShelfColIdx == 0
+                                else -> false
+                            }
+                        },
+                    contentPadding = PaddingValues(top = 6.dp, bottom = 36.dp)
+                ) {
+                    itemsIndexed(displayedShelves, key = { i, s -> "ch_${activeTab}_${i}_${s.title}" }) { idx, shelf ->
+                        TvShelfRow(
+                            shelf = shelf,
+                            watchProgressMap = watchProgressMap,
+                            firstCardFocus = if (idx == 0) firstFocus else null,
+                            onCardFocused = onCardFocused,
+                            onCardFocusRequesterReady = { _, req -> lastCardFocus = req },
+                            onCardIndexFocused = { colIdx, req ->
+                                focusedShelfRowIdx = idx
+                                focusedShelfColIdx = colIdx
+                                lastCardFocus = req
+                            },
+                            onItemClick = onItemClick
+                        )
+                    }
                 }
             }
         }

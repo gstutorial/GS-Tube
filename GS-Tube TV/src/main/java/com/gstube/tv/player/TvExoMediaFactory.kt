@@ -106,7 +106,8 @@ class TvExoMediaFactory(context: Context) {
     fun buildMediaSourceWithAudioInfo(
         formatInfo: MediaItemFormatInfo,
         preferredAudioKey: String? = null,
-        preferredCodec: PreferredCodec = PreferredCodec.AUTO
+        preferredCodec: PreferredCodec = PreferredCodec.AUTO,
+        preferProgressiveFallback: Boolean = false
     ): TvMediaBuildResult? {
         val allFormats = formatInfo.adaptiveFormats.orEmpty()
         val (audioFormats, rawNonAudioFormats) = allFormats.partition {
@@ -131,8 +132,15 @@ class TvExoMediaFactory(context: Context) {
         }
 
         val base: MediaSource = when {
+            preferProgressiveFallback && formatInfo.containsUrlFormats() ->
+                formatInfo.createUrlList()?.firstOrNull()?.let { buildProgressive(it) }
             effectiveFormatInfo.containsSabrFormats() -> buildSabr(effectiveFormatInfo)
             effectiveFormatInfo.containsDashFormats() -> buildDash(effectiveFormatInfo)
+            formatInfo.containsHlsUrl() -> buildHls(formatInfo.hlsManifestUrl)
+            formatInfo.containsDashUrl() -> buildDashUrl(formatInfo.dashManifestUrl)
+            formatInfo.containsUrlFormats() -> formatInfo.createUrlList()?.firstOrNull()?.let { buildProgressive(it) }
+            else -> null
+        } ?: when {
             formatInfo.containsHlsUrl() -> buildHls(formatInfo.hlsManifestUrl)
             formatInfo.containsDashUrl() -> buildDashUrl(formatInfo.dashManifestUrl)
             formatInfo.containsUrlFormats() -> formatInfo.createUrlList()?.firstOrNull()?.let { buildProgressive(it) }

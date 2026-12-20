@@ -197,64 +197,221 @@ jobs:
         if: steps.build_apk.outcome == 'failure'
         run: exit 1
 
-      - name: Update update.json & update_tv.json, Commit Sync, and Stage APKs
+      - name: Update update.json & update_tv.json, Compute Checksums & VirusTotal, Commit Sync
         if: steps.build_apk.outcome == 'success'
+        env:
+          UPSTREAM_CHANGED: ${{ steps.upstream.outputs.changed }}
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
         run: |
-          cp "app/build/outputs/apk/release/app-arm64-v8a-release.apk" "GSTube-arm64-v8a-release.apk"
-          cp "app/build/outputs/apk/release/app-universal-release.apk" "GSTube-release.apk"
-          cp "GS-Tube TV/build/outputs/apk/release/gs-tube-tv-armeabi-v7a-release.apk" "GSTubeTV-armeabi-v7a-release.apk"
-          cp "GS-Tube TV/build/outputs/apk/release/gs-tube-tv-arm64-v8a-release.apk" "GSTubeTV-arm64-v8a-release.apk"
-          cp "GS-Tube TV/build/outputs/apk/release/gs-tube-tv-universal-release.apk" "GSTubeTV-release.apk"
+          MOB_ARM64="GSTube_Mobile_v${NEXT_VN}-arm64-v8a-release.apk"
+          MOB_ARM32="GSTube_Mobile_v${NEXT_VN}-armeabi-v7a-release.apk"
+          MOB_UNIV="GSTube_Mobile_v${NEXT_VN}-universal-release.apk"
+          TV_ARM32="GSTubeTV_v${NEXT_TV_VN}-armeabi-v7a-release.apk"
+          TV_ARM64="GSTubeTV_v${NEXT_TV_VN}-arm64-v8a-release.apk"
+          TV_UNIV="GSTubeTV_v${NEXT_TV_VN}-universal-release.apk"
+
+          cp "app/build/outputs/apk/release/app-arm64-v8a-release.apk" "$MOB_ARM64"
+          cp "app/build/outputs/apk/release/app-armeabi-v7a-release.apk" "$MOB_ARM32"
+          cp "app/build/outputs/apk/release/app-universal-release.apk" "$MOB_UNIV"
+          cp "GS-Tube TV/build/outputs/apk/release/gs-tube-tv-armeabi-v7a-release.apk" "$TV_ARM32"
+          cp "GS-Tube TV/build/outputs/apk/release/gs-tube-tv-arm64-v8a-release.apk" "$TV_ARM64"
+          cp "GS-Tube TV/build/outputs/apk/release/gs-tube-tv-universal-release.apk" "$TV_UNIV"
 
           python3 - <<'PY'
-          import json, os, subprocess, pathlib
+          import hashlib, json, os, pathlib, subprocess, time, urllib.error, urllib.request
 
           repo = os.environ["GITHUB_REPOSITORY"]
-          notes = ["Synced SmartTube engine & YouTube InnerTube API fixes"]
+          tag = os.environ["RELEASE_TAG"]
+          mob_vn = os.environ["NEXT_VN"]
+          mob_vc = int(os.environ["NEXT_VC"])
+          tv_vn = os.environ["NEXT_TV_VN"]
+          tv_vc = int(os.environ["NEXT_TV_VC"])
+          vt_key = os.environ.get("VIRUSTOTAL_API_KEY", "").strip()
+          ts = int(time.time())
+
+          def git_changes(path_filter):
+              try:
+                  last_tag = subprocess.check_output(
+                      ["git", "describe", "--tags", "--abbrev=0"],
+                      text=True, stderr=subprocess.DEVNULL
+                  ).strip()
+                  rev_range = f"{last_tag}..HEAD"
+              except Exception:
+                  rev_range = "-n5"
+              try:
+                  cmd = ["git", "log", "--no-merges", "--pretty=format:%s", rev_range, "--"] + path_filter
+                  lines = [l.strip() for l in subprocess.check_output(cmd, text=True).splitlines() if l.strip() and not l.startswith("chore: auto-sync")]
+                  return lines[:8]
+              except Exception:
+                  return []
+
+          upstream_notes = []
           if os.environ.get("UPSTREAM_CHANGED") == "true":
-              log = subprocess.check_output(
-                  ["git", "-C", "repos/SmartTube", "log", "--oneline", "-n", "5"],
-                  text=True
-              ).strip().splitlines()
-              notes.extend(log)
+              upstream_notes = [
+                  l.strip() for l in subprocess.check_output(
+                      ["git", "-C", "repos/SmartTube", "log", "--oneline", "-n", "6"],
+                      text=True
+                  ).splitlines() if l.strip()
+              ]
+
+          mob_commits = git_changes(["app/", "build.gradle"])
+          tv_commits = git_changes(["GS-Tube TV/", "build.gradle", "settings.gradle"])
+
+          mob_notes = mob_commits[:5] if mob_commits else [
+              f"GS Tube Mobile v{mob_vn} synced with SmartTube InnerTube & SABR engine",
+              *upstream_notes[:4]
+          ]
+          tv_notes = tv_commits[:5] if tv_commits else [
+              f"GS Tube TV v{tv_vn} synced with SmartTube engine & TV optimizations",
+              *upstream_notes[:4]
+          ]
 
           if os.environ.get("BUMP_MOBILE") == "true":
-              vc = int(os.environ["NEXT_VC"])
-              vn = os.environ["NEXT_VN"]
               upd_path = pathlib.Path("update.json")
               upd = json.loads(upd_path.read_text(encoding="utf-8"))
               pkg = {
-                  "downloadUrl": f"https://github.com/{repo}/releases/latest/download/GSTube-arm64-v8a-release.apk"
+                  "downloadUrlList_arm64-v8a": [
+                      f"https://github.com/{repo}/releases/download/{tag}/GSTube_Mobile_v{mob_vn}-arm64-v8a-release.apk"
+                  ],
+                  "downloadUrlList_armeabi-v7a": [
+                      f"https://github.com/{repo}/releases/download/{tag}/GSTube_Mobile_v{mob_vn}-armeabi-v7a-release.apk"
+                  ],
+                  "downloadUrl": f"https://github.com/{repo}/releases/download/{tag}/GSTube_Mobile_v{mob_vn}-universal-release.apk"
               }
-              new_upd = {"package": pkg, vn: {"versionCode": vc, "changelog": notes[:6]}}
+              new_upd = {"package": pkg, mob_vn: {"versionCode": mob_vc, "changelog": mob_notes[:6]}}
               for k, v in upd.items():
-                  if k != "package" and isinstance(v, dict) and k != vn and len(new_upd) < 7:
+                  if k != "package" and isinstance(v, dict) and k != mob_vn and len(new_upd) < 7:
                       new_upd[k] = v
               upd_path.write_text(json.dumps(new_upd, indent=2) + "\n", encoding="utf-8")
 
           if os.environ.get("BUMP_TV") == "true":
-              tv_vc = int(os.environ["NEXT_TV_VC"])
-              tv_vn = os.environ["NEXT_TV_VN"]
               tv_path = pathlib.Path("update_tv.json")
               tv_upd = json.loads(tv_path.read_text(encoding="utf-8"))
               tv_pkg = {
                   "downloadUrlList_armeabi-v7a": [
-                      f"https://github.com/{repo}/releases/latest/download/GSTubeTV-armeabi-v7a-release.apk"
+                      f"https://github.com/{repo}/releases/download/{tag}/GSTubeTV_v{tv_vn}-armeabi-v7a-release.apk"
                   ],
                   "downloadUrlList_arm64-v8a": [
-                      f"https://github.com/{repo}/releases/latest/download/GSTubeTV-arm64-v8a-release.apk"
+                      f"https://github.com/{repo}/releases/download/{tag}/GSTubeTV_v{tv_vn}-arm64-v8a-release.apk"
                   ],
-                  "downloadUrl": f"https://github.com/{repo}/releases/latest/download/GSTubeTV-release.apk"
+                  "downloadUrl": f"https://github.com/{repo}/releases/download/{tag}/GSTubeTV_v{tv_vn}-universal-release.apk"
               }
-              tv_notes = notes[:6] if os.environ.get("UPSTREAM_CHANGED") == "true" else [
-                  "Updated GS Tube TV player, SmartTube engine & personalized playback fixes",
-                  "Auto-synced release built by GitHub Actions"
-              ]
-              new_tv = {"package": tv_pkg, tv_vn: {"versionCode": tv_vc, "changelog": tv_notes}}
+              new_tv = {"package": tv_pkg, tv_vn: {"versionCode": tv_vc, "changelog": tv_notes[:6]}}
               for k, v in tv_upd.items():
                   if k != "package" and isinstance(v, dict) and k != tv_vn and len(new_tv) < 7:
                       new_tv[k] = v
               tv_path.write_text(json.dumps(new_tv, indent=2) + "\n", encoding="utf-8")
+
+          apks = [
+              ("GS Tube Mobile (arm64-v8a)", f"GSTube_Mobile_v{mob_vn}-arm64-v8a-release.apk"),
+              ("GS Tube Mobile (armeabi-v7a)", f"GSTube_Mobile_v{mob_vn}-armeabi-v7a-release.apk"),
+              ("GS Tube Mobile (Universal)", f"GSTube_Mobile_v{mob_vn}-universal-release.apk"),
+              ("GS Tube TV (armeabi-v7a — Android TV / Fire TV)", f"GSTubeTV_v{tv_vn}-armeabi-v7a-release.apk"),
+              ("GS Tube TV (arm64-v8a — 64-bit TV Boxes)", f"GSTubeTV_v{tv_vn}-arm64-v8a-release.apk"),
+              ("GS Tube TV (Universal)", f"GSTubeTV_v{tv_vn}-universal-release.apk"),
+          ]
+
+          def vt_submit_if_missing(apk_path: pathlib.Path, sha: str):
+              if not vt_key:
+                  return
+              headers = {"x-apikey": vt_key}
+              req = urllib.request.Request(f"https://www.virustotal.com/api/v3/files/{sha}", headers=headers)
+              try:
+                  with urllib.request.urlopen(req, timeout=20):
+                      return
+              except urllib.error.HTTPError as e:
+                  if e.code != 404:
+                      return
+              except Exception:
+                  return
+              try:
+                  size = apk_path.stat().st_size
+                  if size <= 32 * 1024 * 1024:
+                      upload_url = "https://www.virustotal.com/api/v3/files"
+                  else:
+                      up_req = urllib.request.Request("https://www.virustotal.com/api/v3/files/upload_url", headers=headers)
+                      with urllib.request.urlopen(up_req, timeout=20) as r:
+                          upload_url = json.loads(r.read().decode("utf-8"))["data"]
+                  boundary = f"----GSTubeVT{ts}"
+                  data = apk_path.read_bytes()
+                  body = (
+                      f"--{boundary}\r\n"
+                      f'Content-Disposition: form-data; name="file"; filename="{apk_path.name}"\r\n'
+                      f"Content-Type: application/vnd.android.package-archive\r\n\r\n"
+                  ).encode("utf-8") + data + f"\r\n--{boundary}--\r\n".encode("utf-8")
+                  post_req = urllib.request.Request(
+                      upload_url,
+                      data=body,
+                      headers={**headers, "Content-Type": f"multipart/form-data; boundary={boundary}"},
+                      method="POST"
+                  )
+                  with urllib.request.urlopen(post_req, timeout=120):
+                      pass
+              except Exception:
+                  pass
+
+          vt_rows = []
+          checksum_lines = []
+          for label, fname in apks:
+              p = pathlib.Path(fname)
+              h = hashlib.sha256()
+              with p.open("rb") as fh:
+                  for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                      h.update(chunk)
+              sha = h.hexdigest()
+              vt_submit_if_missing(p, sha)
+              size_mb = p.stat().st_size / (1024 * 1024)
+              badge = f"[![VirusTotal](https://badges.cssnr.com/vt/id/{sha}?start=green&end=red&n=8&v={ts})](https://www.virustotal.com/gui/file/{sha}/detection)"
+              report = f"[View Report](https://www.virustotal.com/gui/file/{sha}/detection)"
+              vt_rows.append(f"| **{fname}** ({size_mb:.1f} MB) | {badge} | {report} |")
+              checksum_lines.append(f"{sha}  {fname}")
+
+          rel_md = [f"# {os.environ['RELEASE_NAME']}", ""]
+          rel_md.append("## ✨ What's New")
+          rel_md.append("")
+          if os.environ.get("BUMP_TV") == "true":
+              rel_md.append(f"### 📺 GS Tube TV `v{tv_vn}`")
+              for n in tv_notes:
+                  rel_md.append(f"- {n}")
+              rel_md.append("")
+          if os.environ.get("BUMP_MOBILE") == "true":
+              rel_md.append(f"### 📱 GS Tube Mobile `v{mob_vn}`")
+              for n in mob_notes:
+                  rel_md.append(f"- {n}")
+              rel_md.append("")
+          if upstream_notes:
+              rel_md.append("### 🔧 Upstream SmartTube Engine Sync")
+              for n in upstream_notes:
+                  rel_md.append(f"- `{n}`")
+              rel_md.append("")
+
+          rel_md.extend([
+              "## 📦 Download Guide",
+              "- **Android Smartphones (Modern 64-bit):** `GSTube_Mobile_v" + mob_vn + "-arm64-v8a-release.apk`",
+              "- **Android Smartphones (Older 32-bit):** `GSTube_Mobile_v" + mob_vn + "-armeabi-v7a-release.apk`",
+              "- **Android TV / Google TV / Fire TV (Most TVs):** `GSTubeTV_v" + tv_vn + "-armeabi-v7a-release.apk`",
+              "- **64-bit Android TV Boxes (Nvidia Shield / Android 12+):** `GSTubeTV_v" + tv_vn + "-arm64-v8a-release.apk`",
+              "- **Universal Fallback (All Devices):** `*-universal-release.apk`",
+              "",
+              "## 🛡️ VirusTotal Analysis",
+              "",
+              "| Build Variant | VirusTotal Status | Detailed Report |",
+              "| --- | --- | --- |",
+              *vt_rows,
+              "",
+              "<details>",
+              "<summary>SHA-256 Checksums</summary>",
+              "",
+              "```text",
+              *checksum_lines,
+              "```",
+              "",
+              "</details>",
+              "",
+              "---",
+              "*Built by **Gobind Sharma** · Powered by the SmartTube MediaServiceCore & custom ExoPlayer SABR engine.*",
+          ])
+          pathlib.Path("RELEASE_NOTES.md").write_text("\n".join(rel_md) + "\n", encoding="utf-8")
           PY
 
           git config user.name "github-actions[bot]"
@@ -264,8 +421,6 @@ jobs:
             git commit -m "chore: auto-sync SmartTube & release ${{ env.RELEASE_TAG }}"
             git push origin HEAD:main
           fi
-        env:
-          UPSTREAM_CHANGED: ${{ steps.upstream.outputs.changed }}
 
       - name: Publish GitHub Release
         if: steps.build_apk.outcome == 'success'
@@ -273,10 +428,11 @@ jobs:
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: ${{ env.RELEASE_NAME }}
-          body: "Automated SmartTube engine sync & signed Mobile + Android TV release APKs (built by GitHub Actions)."
+          body_path: RELEASE_NOTES.md
           files: |
-            GSTube-arm64-v8a-release.apk
-            GSTube-release.apk
-            GSTubeTV-armeabi-v7a-release.apk
-            GSTubeTV-arm64-v8a-release.apk
-            GSTubeTV-release.apk
+            GSTube_Mobile_v${{ env.NEXT_VN }}-arm64-v8a-release.apk
+            GSTube_Mobile_v${{ env.NEXT_VN }}-armeabi-v7a-release.apk
+            GSTube_Mobile_v${{ env.NEXT_VN }}-universal-release.apk
+            GSTubeTV_v${{ env.NEXT_TV_VN }}-armeabi-v7a-release.apk
+            GSTubeTV_v${{ env.NEXT_TV_VN }}-arm64-v8a-release.apk
+            GSTubeTV_v${{ env.NEXT_TV_VN }}-universal-release.apk

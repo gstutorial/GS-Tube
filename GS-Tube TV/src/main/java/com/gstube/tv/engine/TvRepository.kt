@@ -148,7 +148,8 @@ class TvRepository(private val prefs: TvPreferences) {
         clientVer: String,
         referer: String,
         extraJson: String,
-        useAuthIfSigned: Boolean
+        useAuthIfSigned: Boolean,
+        glOverride: String? = null
     ): Pair<Int, JSONObject?> {
         val auth = if (useAuthIfSigned) getAuthHeaderAndPageId() else null
         val cfg = RemoteConfigManager.current
@@ -160,7 +161,9 @@ class TvRepository(private val prefs: TvPreferences) {
         }
         val gp = GlobalPreferences.sInstance
         val hl = gp?.preferredLanguage?.takeIf { it.isNotBlank() } ?: "en"
-        val gl = gp?.preferredCountry?.takeIf { it.isNotBlank() } ?: "IN"
+        val gl = glOverride?.takeIf { it.isNotBlank() }
+            ?: gp?.preferredCountry?.takeIf { it.isNotBlank() }
+            ?: "IN"
         val bodyJson =
             """{"context":{"client":{"clientName":"$clientName","clientVersion":"$effectiveVer","hl":${JSONObject.quote(hl)},"gl":${JSONObject.quote(gl)}}},$extraJson}"""
                 .replace(",}", "}")
@@ -662,7 +665,8 @@ class TvRepository(private val prefs: TvPreferences) {
     private fun fetchTvBrowseShelves(
         browseId: String = "FEtopics_music",
         excludeKidsNoise: Boolean = true,
-        continuationToken: String? = null
+        continuationToken: String? = null,
+        glOverride: String? = null
     ): Pair<List<FeedShelf>, String?> {
         val extra = if (!continuationToken.isNullOrBlank()) """"continuation":"$continuationToken""""
         else """"browseId":"$browseId""""
@@ -672,7 +676,8 @@ class TvRepository(private val prefs: TvPreferences) {
             clientVer = "7.20250101.00.00",
             referer = "https://www.youtube.com/tv",
             extraJson = extra,
-            useAuthIfSigned = true
+            useAuthIfSigned = true,
+            glOverride = glOverride
         )
         if (json == null) return emptyList<FeedShelf>() to null
         val extractedShelves = mutableListOf<FeedShelf>()
@@ -852,100 +857,113 @@ class TvRepository(private val prefs: TvPreferences) {
             val shelves = mutableListOf<FeedShelf>()
             val seen = mutableSetOf<String>()
 
-            // Concurrently load signed-in user's full subscribed channels + latest subscription videos
-            val (allSubChannels, subFeedVideos) = if (signed) {
-                coroutineScope {
-                    val chJob = async(Dispatchers.IO) { loadSubscribedChannels() }
-                    val vidJob = async(Dispatchers.IO) { runCatching { loadSubscriptions().first }.getOrDefault(emptyList()) }
-                    chJob.await() to vidJob.await()
-                }
-            } else emptyList<VideoCardItem>() to emptyList()
-
-            val subNewsChannels = allSubChannels.filter { ch ->
-                val t = "${ch.title} ${ch.subtitle}".lowercase()
-                val explicitEntertainment = listOf(
-                    "green gold", "t-series", "sony sab", "colors", "star plus", "zee music",
-                    "shemaroo", "cartoon", "kids", "gaming", "records", "movies", "comedy", "bhakti", "music"
-                ).any { t.contains(it) } && !t.contains("news") && !t.contains("samachar")
-                if (explicitEntertainment) return@filter false
-                listOf(
-                    "news", "samachar", "bulletin", "headline", "aaj tak", "aajtak", "ndtv", "abp", "ani",
-                    "wion", "cnn", "bbc", "republic", "zee", "times now", "mirror now", "et now", "cnbc",
-                    "india today", "indiatv", "india tv", "firstpost", "palki", "prashant dhawan",
-                    "world affairs", "studyiq", "study iq", "lallantop", "ravish", "brut", "deshbhakt",
-                    "newslaundry", "theprint", "the wire", "reuters", "bloomberg", "al jazeera", "france 24",
-                    "dw ", "pratidin", "dy365", "dy 365", "prag", "nktv", "news18", "news 18", "news24",
-                    "news 24", "tv9", "sansad", "dd india", "dd news", "dainik", "bhaskar", "amar ujala", "assam"
-                ).any { t.contains(it) }
-            }
-
-            val newsChannelIds = subNewsChannels.mapNotNull { it.channelId?.takeIf { id -> id.isNotBlank() } }.toSet()
-            val newsChannelNames = subNewsChannels.map { it.title.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
-            val subNewsVideos = subFeedVideos.filter { v ->
-                if (v.isChannel || v.isShorts || v.videoId.isNullOrBlank()) return@filter false
-                val authLow = v.author?.trim()?.lowercase().orEmpty()
-                val matchCh = (v.channelId != null && v.channelId in newsChannelIds) ||
-                    (authLow.isNotBlank() && newsChannelNames.any { it == authLow || authLow.contains(it) || it.contains(authLow) })
-                matchCh || isLikelyNewsItem(v)
-            }.filter { seen.add(it.videoId!!) }
-
             val (country, state) = getUserLocationCountryAndState()
-            val manualStateSet = prefs.state.value.newsState.isNotBlank() || prefs.state.value.newsCountry.isNotBlank()
+            val countryCode = resolveNewsCountryCode(country)
             val newsSubtitleHint = if (!state.isNullOrBlank()) {
                 "News Location: $state, $country"
             } else {
                 "News Location: $country"
             }
-            if (subNewsVideos.isNotEmpty()) {
-                shelves.add(FeedShelf("Latest from Your Subscribed News", subNewsVideos.take(18), null))
-            }
-            if (subNewsChannels.isNotEmpty()) {
-                subNewsChannels.forEach { seen.add("ch_${it.channelId ?: it.id}") }
-                shelves.add(FeedShelf("Your Subscribed News Channels (${subNewsChannels.size})", subNewsChannels, null))
-            }
-            if (subNewsChannels.isEmpty() || manualStateSet) {
-                coroutineScope {
-                    val stateChannelCardsJob = if (!state.isNullOrBlank()) {
-                        async(Dispatchers.IO) { searchNewsChannels("$state news") }
-                    } else null
-                    val countryChannelCardsJob = async(Dispatchers.IO) { searchNewsChannels("$country news live") }
-                    val stateLiveJob = if (!state.isNullOrBlank()) {
-                        async(Dispatchers.IO) { searchPaged("$state live news today") }
-                    } else null
-                    val countryLiveJob = async(Dispatchers.IO) { searchPaged("$country live news today") }
 
-                    val stateChCards = stateChannelCardsJob?.await().orEmpty()
-                        .filter { it.isChannel && seen.add("ch_${it.channelId ?: it.id}") }
-                    val countryChCards = countryChannelCardsJob.await()
-                        .filter { it.isChannel && seen.add("ch_${it.channelId ?: it.id}") }
-                    val stLiveRes = stateLiveJob?.await()?.flatItems.orEmpty()
-                    val coLiveRes = countryLiveJob.await().flatItems
+            fun isCountryStateNewsRelevant(v: VideoCardItem, requireNewsSignal: Boolean = true): Boolean {
+                if (v.isChannel || v.isShorts || v.videoId.isNullOrBlank()) return false
+                if (isBlockedAdOrSponsored(v.author, v.title, null, v.channelId)) return false
+                if (isKidsCartoonNoise(v.title, v.author)) return false
+                val text = "${v.title} ${v.author.orEmpty()} ${v.subtitle}".lowercase()
+                val nonNewsNoise = listOf(
+                    "tutorial", "login", "hrms", "how to install", "gaming", "gameplay", "minecraft",
+                    "free fire", "bgmi", "pubg", "full movie", "music video", "lyrical", "song ", "songs",
+                    "jukebox", "recipe", "cooking", "vlog", "comedy", "standup", "unboxing", "review"
+                ).any { text.contains(it) } && !isLikelyNewsItem(v)
+                if (nonNewsNoise) return false
 
-                    val allLocalChannels = (stateChCards + countryChCards).distinctBy { it.channelId ?: it.id }
-                    if (allLocalChannels.isNotEmpty()) {
-                        val chTitle = if (!state.isNullOrBlank()) "$state & $country News Channels" else "$country News Channels"
-                        shelves.add(FeedShelf(chTitle, allLocalChannels.take(15), null))
-                    }
-                    val stateVideos = stLiveRes.filter { !it.isChannel && !it.isShorts && !it.videoId.isNullOrBlank() && seen.add(it.videoId) }
-                    if (stateVideos.isNotEmpty() && !state.isNullOrBlank()) {
-                        shelves.add(FeedShelf("$state Top News & Live", stateVideos.take(15), null))
-                    }
-                    val countryVideos = coLiveRes.filter { !it.isChannel && !it.isShorts && !it.videoId.isNullOrBlank() && seen.add(it.videoId) }
-                    if (countryVideos.isNotEmpty()) {
-                        shelves.add(FeedShelf("$country Live News", countryVideos.take(15), null))
-                    }
+                if (country.equals("India", ignoreCase = true)) {
+                    val foreignDomesticOutlets = listOf(
+                        "fox news", "msnbc", "nbc news", "cbs news", "abc news", "abc7", "cnn",
+                        "cbc news", "sky news australia", "9 news", "7news", "channel 4 news", "gb news"
+                    )
+                    val isForeignDomestic = foreignDomesticOutlets.any { text.contains(it) } &&
+                        !text.contains("india") &&
+                        (state.isNullOrBlank() || !text.contains(state.lowercase()))
+                    if (isForeignDomestic) return false
+                }
+                if (requireNewsSignal) {
+                    val hasRegionHint = text.contains(country.lowercase()) ||
+                        (!state.isNullOrBlank() && text.contains(state.lowercase()))
+                    return isLikelyNewsItem(v) || hasRegionHint
+                }
+                return true
+            }
+
+            // Always fetch strict State News + Country National News & local news channels (regardless of subs)
+            val (subFeedVideos, stateRes, stateAltRes, countryNationalRes, countryLiveRes, localNewsChannels) = coroutineScope {
+                val subVidJob = async(Dispatchers.IO) {
+                    if (signed) runCatching { loadSubscriptions().first }.getOrDefault(emptyList()) else emptyList()
+                }
+                val stNewsJob = async(Dispatchers.IO) {
+                    if (!state.isNullOrBlank()) searchPaged("$state news today live").flatItems else emptyList()
+                }
+                val stAltJob = async(Dispatchers.IO) {
+                    if (!state.isNullOrBlank()) searchPaged("$state latest news bulletin").flatItems else emptyList()
+                }
+                val coNatJob = async(Dispatchers.IO) { searchPaged("$country national news today live") }
+                val coLiveJob = async(Dispatchers.IO) { searchPaged("$country breaking news live today") }
+                val chJob = async(Dispatchers.IO) {
+                    val q = if (!state.isNullOrBlank()) "$state $country news channel live" else "$country national news channel"
+                    searchNewsChannels(q)
+                }
+                NewsFetchBundle(
+                    subFeedVideos = subVidJob.await(),
+                    stateMain = stNewsJob.await(),
+                    stateAlt = stAltJob.await(),
+                    countryNational = coNatJob.await().flatItems,
+                    countryLive = coLiveJob.await().flatItems,
+                    channels = chJob.await()
+                )
+            }
+
+            if (!state.isNullOrBlank()) {
+                val stateVideos = (stateRes + stateAltRes)
+                    .filter { isCountryStateNewsRelevant(it, requireNewsSignal = false) && seen.add(it.videoId!!) }
+                if (stateVideos.isNotEmpty()) {
+                    shelves.add(FeedShelf("$state Top News & Live", stateVideos.take(18), null))
                 }
             }
 
-            val (tvNewsShelves, newsCont) = fetchTvBrowseShelves(browseId = "FEtopics_news")
+            val countryVideos = (countryNationalRes + countryLiveRes)
+                .filter { isCountryStateNewsRelevant(it, requireNewsSignal = true) && seen.add(it.videoId!!) }
+            if (countryVideos.isNotEmpty()) {
+                shelves.add(FeedShelf("$country National News & Live", countryVideos.take(18), null))
+            }
+
+            val subscribedLocalVideos = subFeedVideos.filter { v ->
+                isCountryStateNewsRelevant(v, requireNewsSignal = true) && isLikelyNewsItem(v) && seen.add(v.videoId!!)
+            }
+            if (subscribedLocalVideos.isNotEmpty()) {
+                shelves.add(FeedShelf("Latest from Your News Subscriptions", subscribedLocalVideos.take(15), null))
+            }
+
+            val filteredLocalChannels = localNewsChannels
+                .filter { it.isChannel && seen.add("ch_${it.channelId ?: it.id}") }
+            if (filteredLocalChannels.isNotEmpty()) {
+                val chTitle = if (!state.isNullOrBlank()) "$state & $country News Channels" else "$country News Channels"
+                shelves.add(FeedShelf(chTitle, filteredLocalChannels.take(12), null))
+            }
+
+            val (tvNewsShelves, newsCont) = fetchTvBrowseShelves(
+                browseId = "FEtopics_news",
+                glOverride = countryCode
+            )
             tvNewsShelves.forEach { s ->
-                val clean = s.items.filter { !isBlockedAdOrSponsored(it.author, it.title, null, it.channelId) && seen.add(it.videoId ?: it.id) }
+                val clean = s.items.filter { isCountryStateNewsRelevant(it, requireNewsSignal = false) && seen.add(it.videoId ?: it.id) }
                 if (clean.isNotEmpty()) shelves.add(s.copy(items = clean))
             }
-            val smartNews = runCatching { content.newsObserve.awaitAllEmissions().flatten() }.getOrDefault(emptyList())
-            smartNews.forEach { g ->
-                val clean = mapGroupItems(g).filter { !isBlockedAdOrSponsored(it.author, it.title, null, it.channelId) && seen.add(it.videoId ?: it.id) }
-                if (clean.isNotEmpty()) shelves.add(FeedShelf(g.title.orEmpty().ifBlank { "Top News" }, clean, g))
+            if (shelves.size < 3) {
+                val smartNews = runCatching { content.newsObserve.awaitAllEmissions().flatten() }.getOrDefault(emptyList())
+                smartNews.forEach { g ->
+                    val clean = mapGroupItems(g).filter { isCountryStateNewsRelevant(it, requireNewsSignal = false) && seen.add(it.videoId ?: it.id) }
+                    if (clean.isNotEmpty()) shelves.add(FeedShelf(g.title.orEmpty().ifBlank { "$country Top News" }, clean, g))
+                }
             }
             val flat = shelves.flatMap { it.items }.distinctBy { it.channelId ?: it.videoId ?: it.id }
             return HomeFeedPage(flat, shelves, tvContinuationToken = newsCont, isNativePersonalized = signed, subtitleHint = newsSubtitleHint)
@@ -1516,6 +1534,164 @@ class TvRepository(private val prefs: TvPreferences) {
             }
         }
         return tracks
+    }
+
+    private data class NewsFetchBundle(
+        val subFeedVideos: List<VideoCardItem>,
+        val stateMain: List<VideoCardItem>,
+        val stateAlt: List<VideoCardItem>,
+        val countryNational: List<VideoCardItem>,
+        val countryLive: List<VideoCardItem>,
+        val channels: List<VideoCardItem>
+    )
+
+    private fun resolveNewsCountryCode(country: String): String {
+        val c = country.trim().lowercase()
+        return when {
+            c == "india" || c == "in" -> "IN"
+            c.contains("united states") || c == "usa" || c == "us" -> "US"
+            c.contains("united kingdom") || c == "uk" || c == "gb" -> "GB"
+            c == "canada" || c == "ca" -> "CA"
+            c == "australia" || c == "au" -> "AU"
+            c == "bangladesh" || c == "bd" -> "BD"
+            c == "nepal" || c == "np" -> "NP"
+            c == "germany" || c == "de" -> "DE"
+            c == "france" || c == "fr" -> "FR"
+            c == "japan" || c == "jp" -> "JP"
+            c == "singapore" || c == "sg" -> "SG"
+            c.contains("emirates") || c == "uae" || c == "ae" -> "AE"
+            else -> GlobalPreferences.sInstance?.preferredCountry?.takeIf { it.isNotBlank() } ?: "IN"
+        }
+    }
+
+    data class ChannelDetailsResult(
+        val title: String,
+        val handle: String?,
+        val subscriberCount: String?,
+        val description: String?,
+        val avatarUrl: String?,
+        val bannerUrl: String?,
+        val isSubscribed: Boolean,
+        val shelves: List<FeedShelf>
+    )
+
+    suspend fun loadChannelDetails(channelId: String?, fallbackCard: VideoCardItem? = null): ChannelDetailsResult = coroutineScope {
+        val resolvedId = channelId?.takeIf { it.isNotBlank() } ?: fallbackCard?.channelId
+        val shelvesJob = async(Dispatchers.IO) {
+            when {
+                fallbackCard != null -> loadChannelForSubscription(fallbackCard)
+                !resolvedId.isNullOrBlank() -> loadChannel(resolvedId)
+                else -> emptyList()
+            }
+        }
+        val headerJob = async(Dispatchers.IO) {
+            if (resolvedId.isNullOrBlank() || !resolvedId.startsWith("UC")) null
+            else {
+                val (_, json) = postInnertubeRaw(
+                    url = "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false",
+                    clientName = "WEB",
+                    clientVer = "2.20250101.00.00",
+                    referer = "https://www.youtube.com/channel/$resolvedId",
+                    extraJson = """"browseId":"$resolvedId"""",
+                    useAuthIfSigned = true
+                )
+                json
+            }
+        }
+
+        val rawShelves = shelvesJob.await()
+        val json = headerJob.await()
+
+        var title = fallbackCard?.title.orEmpty()
+        var handle: String? = null
+        var subscriberCount: String? = fallbackCard?.subtitle?.takeIf { it.contains("sub", true) }
+        var description: String? = null
+        var avatarUrl: String? = fallbackCard?.thumbnailUrl
+        var bannerUrl: String? = null
+        var isSubscribed = false
+
+        if (json != null) {
+            val header = json.optJSONObject("header")
+            val c4 = header?.optJSONObject("c4TabbedHeaderRenderer")
+            val ph = header?.optJSONObject("pageHeaderRenderer")
+            val phVm = ph?.optJSONObject("content")?.optJSONObject("pageHeaderViewModel")
+            val chMeta = json.optJSONObject("metadata")?.optJSONObject("channelMetadataRenderer")
+
+            title = ph?.optString("pageTitle")?.takeIf { it.isNotBlank() }
+                ?: c4?.optString("title")?.takeIf { it.isNotBlank() }
+                ?: chMeta?.optString("title")?.takeIf { it.isNotBlank() }
+                ?: title
+            description = extractText(phVm?.optJSONObject("description")?.optJSONObject("descriptionPreviewViewModel")?.opt("description"))
+                ?: phVm?.optJSONObject("description")?.optJSONObject("descriptionPreviewViewModel")?.optJSONObject("description")?.optString("content")?.takeIf { it.isNotBlank() }
+                ?: chMeta?.optString("description")?.takeIf { it.isNotBlank() }
+
+            val bannerArr = c4?.optJSONObject("banner")?.optJSONArray("thumbnails")
+                ?: phVm?.optJSONObject("banner")?.optJSONObject("imageBannerViewModel")?.optJSONObject("image")?.optJSONArray("sources")
+            bannerUrl = pickBestThumbUrl(bannerArr, null)
+
+            val avatarArr = c4?.optJSONObject("avatar")?.optJSONArray("thumbnails")
+                ?: phVm?.optJSONObject("image")?.optJSONObject("decoratedAvatarViewModel")?.optJSONObject("avatar")?.optJSONObject("avatarViewModel")?.optJSONObject("image")?.optJSONArray("sources")
+                ?: chMeta?.optJSONObject("avatar")?.optJSONArray("thumbnails")
+            avatarUrl = pickBestThumbUrl(avatarArr, null) ?: avatarUrl
+
+            handle = extractText(c4?.opt("channelHandleText"))
+            subscriberCount = extractText(c4?.opt("subscriberCountText")) ?: subscriberCount
+
+            val metaRows = phVm?.optJSONObject("metadata")?.optJSONObject("contentMetadataViewModel")?.optJSONArray("metadataRows")
+            if (metaRows != null) {
+                for (r in 0 until metaRows.length()) {
+                    val parts = metaRows.optJSONObject(r)?.optJSONArray("metadataParts") ?: continue
+                    for (p in 0 until parts.length()) {
+                        val txt = extractText(parts.optJSONObject(p)?.opt("text")) ?: continue
+                        if (txt.startsWith("@")) handle = txt
+                        else if (txt.contains("subscriber", ignoreCase = true)) subscriberCount = txt
+                    }
+                }
+            }
+
+            fun findSubscribedFlag(node: Any?): Boolean? {
+                when (node) {
+                    is JSONObject -> {
+                        node.optJSONObject("subscribeButtonRenderer")?.let { return it.optBoolean("subscribed", false) }
+                        node.optJSONObject("subscribeButtonViewModel")?.let { vm ->
+                            if (vm.has("subscribedState")) return vm.optBoolean("subscribedState", false)
+                            val subText = vm.optString("subscribedButtonText").ifBlank { "" }
+                            if (vm.has("subscribeButtonState") && subText.isNotBlank()) return vm.optBoolean("isSubscribed", false)
+                        }
+                        val keys = node.keys()
+                        while (keys.hasNext()) {
+                            findSubscribedFlag(node.opt(keys.next()))?.let { return it }
+                        }
+                    }
+                    is JSONArray -> for (i in 0 until node.length()) {
+                        findSubscribedFlag(node.opt(i))?.let { return it }
+                    }
+                }
+                return null
+            }
+            isSubscribed = findSubscribedFlag(json) ?: run {
+                if (resolvedId != null && signIn.isSigned) {
+                    loadSubscribedChannels().any { ch -> ch.channelId == resolvedId }
+                } else false
+            }
+        }
+
+        val finalShelves = mutableListOf<FeedShelf>()
+        val seenIds = mutableSetOf<String>()
+        rawShelves.forEach { shelf ->
+            val items = shelf.items.filter { !it.isChannel && seenIds.add(it.playlistId?.let { p -> "pl_$p" } ?: it.videoId ?: it.id) }
+            if (items.isNotEmpty()) finalShelves.add(shelf.copy(items = items))
+        }
+        ChannelDetailsResult(
+            title = title.ifBlank { "Channel" },
+            handle = handle,
+            subscriberCount = subscriberCount,
+            description = description,
+            avatarUrl = avatarUrl,
+            bannerUrl = bannerUrl,
+            isSubscribed = isSubscribed,
+            shelves = finalShelves
+        )
     }
 
     suspend fun loadChannel(channelId: String): List<FeedShelf> {

@@ -19,6 +19,10 @@ import com.google.android.exoplayer2.SeekParameters
 import com.google.android.exoplayer2.SimpleExoPlayer
 import com.google.android.exoplayer2.audio.AudioAttributes
 import com.google.android.exoplayer2.ext.mediasession.MediaSessionConnector
+import com.google.android.exoplayer2.mediacodec.MediaCodecInfo
+import com.google.android.exoplayer2.mediacodec.MediaCodecRenderer
+import com.google.android.exoplayer2.mediacodec.MediaCodecSelector
+import com.google.android.exoplayer2.mediacodec.MediaCodecUtil
 import com.google.android.exoplayer2.source.TrackGroupArray
 import com.google.android.exoplayer2.text.Cue
 import com.google.android.exoplayer2.text.TextOutput
@@ -84,6 +88,8 @@ class TvPlayerController(
     private var currentQueue: List<VideoCardItem> = emptyList()
     private var currentIndex: Int = -1
     private var recoveryAttempts = 0
+    private var useSoftwareDecoderFallback = false
+    private var forceAvcFallback = false
     private var lastReportedHistorySec = -1L
     private var lastLocalSaveSec = -1L
     private var pendingResumeVideoId: String? = null
@@ -155,23 +161,62 @@ class TvPlayerController(
         return newPlayer
     }
 
+    private fun recreatePlayerForFallback() {
+        mediaSessionConnector?.setPlayer(null)
+        mediaSession?.release()
+        mediaSession = null
+        mediaSessionConnector = null
+        runCatching { player?.stop(true) }
+        runCatching { player?.release() }
+        player = null
+    }
+
+    private object SoftwareOnlyMediaCodecSelector : MediaCodecSelector {
+        private val blockedPrefixes = listOf(
+            "omx.ms.", "omx.mtk", "omx.amlogic", "omx.nvidia", "omx.qcom",
+            "omx.rk", "omx.allwinner", "c2.qti.", "c2.mtk.", "c2.rk."
+        )
+
+        override fun getDecoderInfos(
+            mimeType: String,
+            requiresSecureDecoder: Boolean,
+            requiresTunnelingDecoder: Boolean
+        ): MutableList<MediaCodecInfo> {
+            val all = MediaCodecUtil.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)
+            val filtered = all.filterNot { info ->
+                val n = info.name.lowercase()
+                blockedPrefixes.any { n.startsWith(it) }
+            }.toMutableList()
+            return if (filtered.isNotEmpty()) filtered else all.toMutableList()
+        }
+
+        override fun getPassthroughDecoderInfo(): MediaCodecInfo? =
+            MediaCodecUtil.getPassthroughDecoderInfo()
+    }
+
     private fun buildPlayerInstance(selector: DefaultTrackSelector): SimpleExoPlayer {
-        // Tuned to match SmartTube stability: 30s-50s buffer prevents 2-5s stalls on TV Wi-Fi & 1080p/4K streams
+        // Tuned to match SmartTube stability while leaving ION/CMA headroom on 32-bit MStar TVs
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs = */ 30_000,
-                /* maxBufferMs = */ 50_000,
+                /* minBufferMs = */ 25_000,
+                /* maxBufferMs = */ 45_000,
                 /* bufferForPlaybackMs = */ 1_000,
                 /* bufferForPlaybackAfterRebufferMs = */ 2_500
             )
-            .setBackBuffer(10_000, true)
+            .setBackBuffer(8_000, true)
             .setPrioritizeTimeOverSizeThresholds(true)
-            .setTargetBufferBytes(32 * 1024 * 1024)
+            .setTargetBufferBytes(16 * 1024 * 1024)
             .createDefaultLoadControl()
 
         val renderersFactory = DefaultRenderersFactory(appContext)
-            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+            .setExtensionRendererMode(
+                if (useSoftwareDecoderFallback) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+                else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+            )
             .setEnableDecoderFallback(true)
+        if (useSoftwareDecoderFallback) {
+            renderersFactory.setMediaCodecSelector(SoftwareOnlyMediaCodecSelector)
+        }
 
         val newPlayer = ExoPlayerFactory.newSimpleInstance(
             appContext,
@@ -385,6 +430,9 @@ class TvPlayerController(
 
         val p = ensurePlayer()
         p.playWhenReady = false
+        if (p.playbackState != Player.STATE_IDLE) {
+            runCatching { p.stop(true) }
+        }
         p.repeatMode = if (!cleanItem.isShorts && (_state.value.repeatMode == TvRepeatMode.ONE || _state.value.loopVideo)) {
             Player.REPEAT_MODE_ONE
         } else {
@@ -432,11 +480,13 @@ class TvPlayerController(
                     )
                     return@formatLoad
                 }
+                val effectiveCodec = if (forceAvcFallback) PreferredCodec.AVC else prefs.state.value.preferredCodec
                 val buildResult = withContext(Dispatchers.Default) {
                     mediaFactory.buildMediaSourceWithAudioInfo(
                         formatInfo,
                         preferredAudioKey = null,
-                        preferredCodec = prefs.state.value.preferredCodec
+                        preferredCodec = effectiveCodec,
+                        preferProgressiveFallback = recoveryAttempts >= 2
                     )
                 }
                 if (buildResult == null) {
@@ -748,10 +798,14 @@ class TvPlayerController(
 
     private fun applyMaxResolutionAndCodec(builder: DefaultTrackSelector.ParametersBuilder) {
         val s = prefs.state.value
-        if (s.maxResolutionHeight > 0) {
-            val maxW = (s.maxResolutionHeight * 16) / 9
-            builder.setMaxVideoSize(maxW, s.maxResolutionHeight)
-                .setViewportSize(maxW, s.maxResolutionHeight, false)
+        val effectiveCap = when {
+            useSoftwareDecoderFallback && (s.maxResolutionHeight <= 0 || s.maxResolutionHeight > 720) -> 720
+            else -> s.maxResolutionHeight
+        }
+        if (effectiveCap > 0) {
+            val maxW = (effectiveCap * 16) / 9
+            builder.setMaxVideoSize(maxW, effectiveCap)
+                .setViewportSize(maxW, effectiveCap, false)
         } else {
             // Uncapped: let AdaptiveTrackSelection climb straight up to 1080p60 / 4K
             builder.clearVideoSizeConstraints()
@@ -926,12 +980,48 @@ class TvPlayerController(
 
     private fun handlePlaybackError(error: ExoPlaybackException) {
         val cur = _state.value.currentVideo ?: return
-        Log.e("GSTvPlayer", "Playback error attempt=$recoveryAttempts vid=${cur.videoId}", error)
-        if (recoveryAttempts < 2) {
-            recoveryAttempts++
+        Log.e("GSTvPlayer", "Playback error attempt=$recoveryAttempts vid=${cur.videoId} sw=$useSoftwareDecoderFallback avc=$forceAvcFallback", error)
+        val causes = generateSequence(error as Throwable?) { it.cause }.toList()
+        val isCodecFailure = error.type == ExoPlaybackException.TYPE_RENDERER || causes.any {
+            it is MediaCodecRenderer.DecoderInitializationException ||
+                it is IllegalStateException ||
+                it.message?.contains("MediaCodec", ignoreCase = true) == true ||
+                it.message?.contains("CodecName", ignoreCase = true) == true
+        }
+
+        if (isCodecFailure && (!useSoftwareDecoderFallback || !forceAvcFallback)) {
+            if (!useSoftwareDecoderFallback) {
+                Log.w("GSTvPlayer", "HW MediaCodec failed; switching to SW decoder fallback")
+                useSoftwareDecoderFallback = true
+            } else {
+                Log.w("GSTvPlayer", "SW VP9 failed; falling back to 720p AVC")
+                forceAvcFallback = true
+            }
+            recreatePlayerForFallback()
             retryJob?.cancel()
             retryJob = scope.launch {
-                delay(1_100L * recoveryAttempts)
+                delay(220L)
+                playVideoInternal(
+                    cur, currentQueue, resetRecovery = false,
+                    isMusicMode = _state.value.isMusicMode,
+                    contentCategory = _state.value.contentCategory,
+                    playlistTitle = _state.value.activePlaylistTitle,
+                    playlistId = _state.value.activePlaylistId,
+                    startBackgroundAudio = _state.value.isBackgroundAudioOnly,
+                    openPlayerOverlay = _state.value.isPlayerOpen
+                )
+            }
+            return
+        }
+
+        if (recoveryAttempts < 3) {
+            recoveryAttempts++
+            if (recoveryAttempts >= 2) {
+                cur.videoId?.let { repository.clearFormatCache() }
+            }
+            retryJob?.cancel()
+            retryJob = scope.launch {
+                delay(700L * recoveryAttempts)
                 playVideoInternal(
                     cur, currentQueue, resetRecovery = false,
                     isMusicMode = _state.value.isMusicMode,
@@ -946,7 +1036,7 @@ class TvPlayerController(
             _state.value = _state.value.copy(
                 isLoadingSource = false,
                 isBuffering = false,
-                errorMessage = "Playback failed cleanly (${error.cause?.localizedMessage ?: "Network/stream error"})"
+                errorMessage = "Playback failed (${error.cause?.localizedMessage ?: "Stream/codec error"})"
             )
         }
     }

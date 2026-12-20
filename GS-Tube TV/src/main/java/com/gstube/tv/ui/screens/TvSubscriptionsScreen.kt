@@ -66,7 +66,54 @@ fun TvSubscriptionsScreen(
 ) {
     val allSubsFocus = remember { FocusRequester() }
     val firstVideoFocus = remember { FocusRequester() }
+    val firstShortFocus = remember { FocusRequester() }
+    val channelFocusMap = remember { mutableMapOf<String, FocusRequester>() }
     var lastCardFocus by remember { mutableStateOf<FocusRequester?>(null) }
+    var focusedRightCol by remember { mutableStateOf(0) }
+    var pendingFocusRight by remember { mutableStateOf(false) }
+
+    fun jumpToRightPanel(targetKey: String?) {
+        val needsSwitch = state.selectedChannelId != targetKey
+        if (needsSwitch) {
+            pendingFocusRight = true
+            onSelectChannel(targetKey)
+            return
+        }
+        if (state.isLoading) {
+            pendingFocusRight = true
+            return
+        }
+        val target = when {
+            state.videos.isNotEmpty() -> firstVideoFocus
+            state.shorts.isNotEmpty() -> firstShortFocus
+            else -> null
+        }
+        target?.let {
+            if (runCatching { it.requestFocus() }.isFailure) {
+                pendingFocusRight = true
+            }
+        }
+    }
+
+    LaunchedEffect(state.isLoading, state.selectedChannelId, state.videos.size, state.shorts.size, pendingFocusRight) {
+        if (pendingFocusRight && !state.isLoading) {
+            val target = when {
+                state.videos.isNotEmpty() -> firstVideoFocus
+                state.shorts.isNotEmpty() -> firstShortFocus
+                else -> null
+            }
+            if (target != null) {
+                repeat(8) {
+                    withFrameNanos {}
+                    if (runCatching { target.requestFocus() }.isSuccess) {
+                        pendingFocusRight = false
+                        return@LaunchedEffect
+                    }
+                }
+            }
+            pendingFocusRight = false
+        }
+    }
 
     LaunchedEffect(restoreFocusTrigger, suppressAutoFocus) {
         if (!suppressAutoFocus && (restoreFocusTrigger > 0 || lastCardFocus == null)) {
@@ -112,8 +159,15 @@ fun TvSubscriptionsScreen(
                             .fillMaxWidth()
                             .focusRequester(allSubsFocus)
                             .onPreviewKeyEvent { ev ->
-                                ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
-                                    ev.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_UP
+                                if (ev.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+                                when (ev.nativeKeyEvent.keyCode) {
+                                    KeyEvent.KEYCODE_DPAD_UP -> true
+                                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                        if (ev.nativeKeyEvent.repeatCount == 0) jumpToRightPanel(null)
+                                        true
+                                    }
+                                    else -> false
+                                }
                             }
                             .clip(RoundedCornerShape(10.dp))
                             .background(
@@ -146,6 +200,7 @@ fun TvSubscriptionsScreen(
                 itemsIndexed(state.channels, key = { idx, ch -> "sub_${idx}_${ch.channelId ?: ch.reloadPageKey ?: ch.id}" }) { _, ch ->
                     var chFocused by remember { mutableStateOf(false) }
                     val chKey = ch.channelId ?: ch.reloadPageKey ?: ch.id
+                    val rowFocus = remember(chKey) { FocusRequester().also { channelFocusMap[chKey] = it } }
                     val selected = state.selectedChannelId != null && state.selectedChannelId == chKey
                     LaunchedEffect(chFocused, chKey) {
                         if (chFocused && state.selectedChannelId != chKey) {
@@ -158,6 +213,17 @@ fun TvSubscriptionsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRequester(rowFocus)
+                            .onPreviewKeyEvent { ev ->
+                                if (ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
+                                    ev.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+                                ) {
+                                    if (ev.nativeKeyEvent.repeatCount == 0) jumpToRightPanel(chKey)
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
                             .clip(RoundedCornerShape(10.dp))
                             .background(
                                 when {
@@ -252,23 +318,44 @@ fun TvSubscriptionsScreen(
                     val primaryVideos = state.videos.take(12)
                     val moreVideos = state.videos.drop(12)
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .onPreviewKeyEvent { ev ->
+                                if (ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
+                                    ev.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_LEFT &&
+                                    focusedRightCol == 0
+                                ) {
+                                    val leftTarget = state.selectedChannelId?.let { channelFocusMap[it] } ?: allSubsFocus
+                                    runCatching { leftTarget.requestFocus() }
+                                    true
+                                } else {
+                                    false
+                                }
+                            },
                         contentPadding = PaddingValues(bottom = 36.dp)
                     ) {
                         if (primaryVideos.isNotEmpty()) {
                             item("subs_videos") {
-                                TvShelfRow(
-                                    shelf = FeedShelf(
-                                        title = if (state.selectedChannelId == null) "Most relevant" else "Latest videos",
-                                        items = primaryVideos,
-                                        rawGroup = null
-                                    ),
-                                    watchProgressMap = watchProgressMap,
-                                    firstCardFocus = firstVideoFocus,
-                                    onCardFocused = onCardFocused,
-                                    onCardFocusRequesterReady = { _, req -> lastCardFocus = req },
-                                    onItemClick = onItemClick
-                                )
+                                Box(
+                                    modifier = Modifier.onPreviewKeyEvent { ev ->
+                                        ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
+                                            ev.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_UP
+                                    }
+                                ) {
+                                    TvShelfRow(
+                                        shelf = FeedShelf(
+                                            title = if (state.selectedChannelId == null) "Most relevant" else "Latest videos",
+                                            items = primaryVideos,
+                                            rawGroup = null
+                                        ),
+                                        watchProgressMap = watchProgressMap,
+                                        firstCardFocus = firstVideoFocus,
+                                        onCardFocused = onCardFocused,
+                                        onCardFocusRequesterReady = { _, req -> lastCardFocus = req },
+                                        onCardIndexFocused = { col, _ -> focusedRightCol = col },
+                                        onItemClick = onItemClick
+                                    )
+                                }
                             }
                         }
                         if (state.shorts.isNotEmpty()) {
@@ -276,8 +363,10 @@ fun TvSubscriptionsScreen(
                                 TvShelfRow(
                                     shelf = FeedShelf("Shorts", state.shorts, null),
                                     watchProgressMap = emptyMap(),
+                                    firstCardFocus = if (primaryVideos.isEmpty()) firstShortFocus else null,
                                     onCardFocused = onCardFocused,
                                     onCardFocusRequesterReady = { _, req -> lastCardFocus = req },
+                                    onCardIndexFocused = { col, _ -> focusedRightCol = col },
                                     onItemClick = onItemClick
                                 )
                             }
@@ -289,6 +378,7 @@ fun TvSubscriptionsScreen(
                                     watchProgressMap = watchProgressMap,
                                     onCardFocused = onCardFocused,
                                     onCardFocusRequesterReady = { _, req -> lastCardFocus = req },
+                                    onCardIndexFocused = { col, _ -> focusedRightCol = col },
                                     onItemClick = onItemClick
                                 )
                             }

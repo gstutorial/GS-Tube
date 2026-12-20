@@ -85,7 +85,13 @@ data class ShortsTvUiState(
 data class ChannelOverlayUiState(
     val channelId: String? = null,
     val title: String = "",
+    val handle: String? = null,
+    val subscriberCount: String? = null,
+    val description: String? = null,
     val avatarUrl: String? = null,
+    val bannerUrl: String? = null,
+    val isSubscribed: Boolean = false,
+    val isTogglingSub: Boolean = false,
     val shelves: List<FeedShelf> = emptyList(),
     val isLoading: Boolean = false
 )
@@ -582,8 +588,18 @@ class TvViewModel(app: Application) : AndroidViewModel(app) {
             isLoading = true
         )
         viewModelScope.launch {
-            val shelves = withContext(Dispatchers.IO) { repository.loadChannelForSubscription(ch) }
-            _channelOverlay.value = _channelOverlay.value?.copy(shelves = shelves, isLoading = false)
+            val details = withContext(Dispatchers.IO) { repository.loadChannelDetails(ch.channelId, ch) }
+            _channelOverlay.value = _channelOverlay.value?.copy(
+                title = details.title,
+                handle = details.handle,
+                subscriberCount = details.subscriberCount,
+                description = details.description,
+                avatarUrl = details.avatarUrl ?: ch.thumbnailUrl,
+                bannerUrl = details.bannerUrl,
+                isSubscribed = details.isSubscribed,
+                shelves = details.shelves,
+                isLoading = false
+            )
         }
     }
 
@@ -745,8 +761,33 @@ class TvViewModel(app: Application) : AndroidViewModel(app) {
             isLoading = true
         )
         viewModelScope.launch {
-            val shelves = withContext(Dispatchers.IO) { repository.loadChannel(channelId) }
-            _channelOverlay.value = _channelOverlay.value?.copy(shelves = shelves, isLoading = false)
+            val details = withContext(Dispatchers.IO) { repository.loadChannelDetails(channelId) }
+            _channelOverlay.value = _channelOverlay.value?.copy(
+                title = details.title.ifBlank { title },
+                handle = details.handle,
+                subscriberCount = details.subscriberCount,
+                description = details.description,
+                avatarUrl = details.avatarUrl ?: avatarUrl,
+                bannerUrl = details.bannerUrl,
+                isSubscribed = details.isSubscribed,
+                shelves = details.shelves,
+                isLoading = false
+            )
+        }
+    }
+
+    fun toggleChannelSubscription() {
+        val cur = _channelOverlay.value ?: return
+        val cid = cur.channelId?.takeIf { it.isNotBlank() } ?: return
+        if (cur.isTogglingSub) return
+        val next = !cur.isSubscribed
+        _channelOverlay.value = cur.copy(isSubscribed = next, isTogglingSub = true)
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { repository.setSubscribe(cid, next) }
+            _channelOverlay.value = _channelOverlay.value?.copy(isTogglingSub = false)
+            if (_selectedSection.value == TvSidebarSection.SUBSCRIPTIONS) {
+                loadSubscriptions(force = true)
+            }
         }
     }
 

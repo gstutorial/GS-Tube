@@ -555,6 +555,7 @@ private fun GSTubeTvAppRoot(
                 watchProgressMap = watchProgress,
                 isTopOverlayOpen = playerState.isPlayerOpen || playlistOverlay != null,
                 onClose = { vm.closeChannelOverlay() },
+                onToggleSubscribe = { vm.toggleChannelSubscription() },
                 onCardFocused = { vm.onCardFocused(it) },
                 onItemClick = { item, queue -> vm.openItem(item, queue) }
             )
