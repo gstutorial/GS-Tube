@@ -1,12 +1,21 @@
 {
   "package": {
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.9-tv1.0.9/GSTubeTV_v1.0.9-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.10-tv1.0.10/GSTubeTV_v1.0.10-armeabi-v7a-release.apk"
     ],
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.9-tv1.0.9/GSTubeTV_v1.0.9-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.10-tv1.0.10/GSTubeTV_v1.0.10-arm64-v8a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.9-tv1.0.9/GSTubeTV_v1.0.9-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.10-tv1.0.10/GSTubeTV_v1.0.10-universal-release.apk"
+  },
+  "1.0.10": {
+    "versionCode": 11,
+    "changelog": [
+      "fix(tv): prevent player UP & drawer edge D-pad locks, fix drawer Back & isolate release notes",
+      "TV playback codec fallback, shorter Search pill, Assam/India News, Subs/Channel UI & VirusTotal CI releases",
+      "TV UX polish: top-bar Up clamp, News sub channels, one-tap state & Auto Resume tab",
+      "Fix TV player drawers, Like/Dislike, sidebar alignment, Kids parent lock & landing page"
+    ]
   },
   "1.0.9": {
     "versionCode": 10,
@@ -49,17 +58,6 @@
     "changelog": [
       "Updated GS Tube TV player, SmartTube engine & personalized playback fixes",
       "Auto-synced release built by GitHub Actions"
-    ]
-  },
-  "1.0.4": {
-    "versionCode": 5,
-    "changelog": [
-      "Synced SmartTube engine & YouTube InnerTube API fixes",
-      "03e17e3 feat(SABR): cumulative SABR fixes taken from electriceel fork; update MediaServiceCore; update SharedModules",
-      "f611787 fix: Keep loading channel uploads when Shorts are hidden (#6624); update MediaServiceCore",
-      "6b83416 fix(BackupAndRestoreManager): enable storage access on API 30+; update SharedModules",
-      "3099f6f chore: update MediaServiceCore",
-      "c056940 bump 32.99"
     ]
   }
 }
