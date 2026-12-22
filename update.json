@@ -1,12 +1,18 @@
 {
   "package": {
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.10-tv1.0.10/GSTube_Mobile_v1.0.10-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.11-tv1.0.11/GSTube_Mobile_v1.0.11-arm64-v8a-release.apk"
     ],
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.10-tv1.0.10/GSTube_Mobile_v1.0.10-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.11-tv1.0.11/GSTube_Mobile_v1.0.11-armeabi-v7a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.10-tv1.0.10/GSTube_Mobile_v1.0.10-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.11-tv1.0.11/GSTube_Mobile_v1.0.11-universal-release.apk"
+  },
+  "1.0.11": {
+    "versionCode": 12,
+    "changelog": [
+      "Fix TV player drawers, Like/Dislike, sidebar alignment, Kids parent lock & landing page"
+    ]
   },
   "1.0.10": {
     "versionCode": 11,
@@ -54,17 +60,6 @@
       "6b83416 fix(BackupAndRestoreManager): enable storage access on API 30+; update SharedModules",
       "3099f6f chore: update MediaServiceCore",
       "c056940 bump 32.99"
-    ]
-  },
-  "1.0.5": {
-    "versionCode": 6,
-    "changelog": [
-      "Synced SmartTube engine & YouTube InnerTube API fixes",
-      "f61178770 fix: Keep loading channel uploads when Shorts are hidden (#6624); update MediaServiceCore",
-      "6b834167a fix(BackupAndRestoreManager): enable storage access on API 30+; update SharedModules",
-      "3099f6fa6 chore: update MediaServiceCore",
-      "c056940aa bump 32.99",
-      "1698acd30 fix(SplashPresenter): warm up reorder and post without a delay"
     ]
   }
 }

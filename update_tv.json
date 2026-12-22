@@ -1,12 +1,21 @@
 {
   "package": {
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.10-tv1.0.10/GSTubeTV_v1.0.10-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.11-tv1.0.11/GSTubeTV_v1.0.11-armeabi-v7a-release.apk"
     ],
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.10-tv1.0.10/GSTubeTV_v1.0.10-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.11-tv1.0.11/GSTubeTV_v1.0.11-arm64-v8a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.10-tv1.0.10/GSTubeTV_v1.0.10-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.11-tv1.0.11/GSTubeTV_v1.0.11-universal-release.apk"
+  },
+  "1.0.11": {
+    "versionCode": 12,
+    "changelog": [
+      "fix(tv): prevent player UP & drawer edge D-pad locks, fix drawer Back & isolate release notes",
+      "TV playback codec fallback, shorter Search pill, Assam/India News, Subs/Channel UI & VirusTotal CI releases",
+      "TV UX polish: top-bar Up clamp, News sub channels, one-tap state & Auto Resume tab",
+      "Fix TV player drawers, Like/Dislike, sidebar alignment, Kids parent lock & landing page"
+    ]
   },
   "1.0.10": {
     "versionCode": 11,
@@ -48,13 +57,6 @@
   },
   "1.0.6": {
     "versionCode": 7,
-    "changelog": [
-      "Updated GS Tube TV player, SmartTube engine & personalized playback fixes",
-      "Auto-synced release built by GitHub Actions"
-    ]
-  },
-  "1.0.5": {
-    "versionCode": 6,
     "changelog": [
       "Updated GS Tube TV player, SmartTube engine & personalized playback fixes",
       "Auto-synced release built by GitHub Actions"
