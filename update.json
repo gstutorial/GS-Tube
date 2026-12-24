@@ -1,12 +1,22 @@
 {
   "package": {
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.11-tv1.0.11/GSTube_Mobile_v1.0.11-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.12-tv1.0.12/GSTube_Mobile_v1.0.12-arm64-v8a-release.apk"
     ],
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.11-tv1.0.11/GSTube_Mobile_v1.0.11-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.12-tv1.0.12/GSTube_Mobile_v1.0.12-armeabi-v7a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.11-tv1.0.11/GSTube_Mobile_v1.0.11-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.12-tv1.0.12/GSTube_Mobile_v1.0.12-universal-release.apk"
+  },
+  "1.0.12": {
+    "versionCode": 13,
+    "changelog": [
+      "GS Tube Mobile v1.0.12 synced with latest SmartTube InnerTube & SABR engine",
+      "feac041 chore: remove unused string",
+      "e86591e Merge branch 'Resshi-patch-943862'",
+      "777c518 Merge branch 'patch-943862' of https://github.com/Resshi/SmartTubeNext into Resshi-patch-943862",
+      "1cd2760 fix(SABR): Swapped a new SABR session into the playing streams when the server asks for a player response"
+    ]
   },
   "1.0.11": {
     "versionCode": 12,
@@ -49,17 +59,6 @@
     "changelog": [
       "TV playback codec fallback, shorter Search pill, Assam/India News, Subs/Channel UI & VirusTotal CI releases",
       "fix(tv): align DPAD_LEFT/RIGHT directions on update popup buttons"
-    ]
-  },
-  "1.0.6": {
-    "versionCode": 7,
-    "changelog": [
-      "Synced SmartTube engine & YouTube InnerTube API fixes",
-      "03e17e3 feat(SABR): cumulative SABR fixes taken from electriceel fork; update MediaServiceCore; update SharedModules",
-      "f611787 fix: Keep loading channel uploads when Shorts are hidden (#6624); update MediaServiceCore",
-      "6b83416 fix(BackupAndRestoreManager): enable storage access on API 30+; update SharedModules",
-      "3099f6f chore: update MediaServiceCore",
-      "c056940 bump 32.99"
     ]
   }
 }
