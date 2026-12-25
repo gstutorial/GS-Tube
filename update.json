@@ -1,12 +1,22 @@
 {
   "package": {
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.13-tv1.0.13/GSTube_Mobile_v1.0.13-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.14-tv1.0.14/GSTube_Mobile_v1.0.14-arm64-v8a-release.apk"
     ],
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.13-tv1.0.13/GSTube_Mobile_v1.0.13-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.14-tv1.0.14/GSTube_Mobile_v1.0.14-armeabi-v7a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.13-tv1.0.13/GSTube_Mobile_v1.0.13-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.14-tv1.0.14/GSTube_Mobile_v1.0.14-universal-release.apk"
+  },
+  "1.0.14": {
+    "versionCode": 15,
+    "changelog": [
+      "GS Tube Mobile v1.0.14 synced with latest SmartTube InnerTube & SABR engine",
+      "b180717 fix(settings/dev options): Disable Channels service does not cancel the already scheduled UpdateChannelsWorker",
+      "ffffa84 feat(SABR): improve host redirects from electriceel fork",
+      "a609775 refactor(PlayerEngine): add getBufferedPositionMs",
+      "e95c662 refactor(DebugInfoManager): pass ExoPlayerController to constructor to obtain player' protocol"
+    ]
   },
   "1.0.13": {
     "versionCode": 14,
@@ -52,16 +62,6 @@
       "1f65878 feat(SABR): redirects, session renewal and ANDROID_VR fix from electriceel fork",
       "5e55418 chore: update MediaServiceCore",
       "35e610d fix(DialServer): use less conflicting port"
-    ]
-  },
-  "1.0.8": {
-    "versionCode": 9,
-    "changelog": [
-      "GS Tube Mobile v1.0.8 synced with latest SmartTube InnerTube & SABR engine",
-      "35e610d fix(DialServer): use less conflicting port",
-      "03e17e3 feat(SABR): cumulative SABR fixes taken from electriceel fork; update MediaServiceCore; update SharedModules",
-      "f611787 fix: Keep loading channel uploads when Shorts are hidden (#6624); update MediaServiceCore",
-      "6b83416 fix(BackupAndRestoreManager): enable storage access on API 30+; update SharedModules"
     ]
   }
 }
