@@ -1,12 +1,22 @@
 {
   "package": {
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.12-tv1.0.12/GSTube_Mobile_v1.0.12-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.13-tv1.0.13/GSTube_Mobile_v1.0.13-arm64-v8a-release.apk"
     ],
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.12-tv1.0.12/GSTube_Mobile_v1.0.12-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.13-tv1.0.13/GSTube_Mobile_v1.0.13-armeabi-v7a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.12-tv1.0.12/GSTube_Mobile_v1.0.12-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.13-tv1.0.13/GSTube_Mobile_v1.0.13-universal-release.apk"
+  },
+  "1.0.13": {
+    "versionCode": 14,
+    "changelog": [
+      "GS Tube Mobile v1.0.13 synced with latest SmartTube InnerTube & SABR engine",
+      "e95c662 refactor(DebugInfoManager): pass ExoPlayerController to constructor to obtain player' protocol",
+      "cb0f6a6 fix(settings/audio delay): accept comma as a decimal separator",
+      "feac041 chore: remove unused string",
+      "e86591e Merge branch 'Resshi-patch-943862'"
+    ]
   },
   "1.0.12": {
     "versionCode": 13,
@@ -52,13 +62,6 @@
       "03e17e3 feat(SABR): cumulative SABR fixes taken from electriceel fork; update MediaServiceCore; update SharedModules",
       "f611787 fix: Keep loading channel uploads when Shorts are hidden (#6624); update MediaServiceCore",
       "6b83416 fix(BackupAndRestoreManager): enable storage access on API 30+; update SharedModules"
-    ]
-  },
-  "1.0.7": {
-    "versionCode": 8,
-    "changelog": [
-      "TV playback codec fallback, shorter Search pill, Assam/India News, Subs/Channel UI & VirusTotal CI releases",
-      "fix(tv): align DPAD_LEFT/RIGHT directions on update popup buttons"
     ]
   }
 }
