@@ -1,12 +1,19 @@
 {
   "package": {
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.14-tv1.0.14/GSTubeTV_v1.0.14-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.15-tv1.0.15/GSTubeTV_v1.0.15-armeabi-v7a-release.apk"
     ],
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.14-tv1.0.14/GSTubeTV_v1.0.14-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.15-tv1.0.15/GSTubeTV_v1.0.15-arm64-v8a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.14-tv1.0.14/GSTubeTV_v1.0.14-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.15-tv1.0.15/GSTubeTV_v1.0.15-universal-release.apk"
+  },
+  "1.0.15": {
+    "versionCode": 16,
+    "changelog": [
+      "fix(tv): prevent player UP & drawer edge D-pad locks, fix drawer Back & isolate release notes",
+      "TV playback codec fallback, shorter Search pill, Assam/India News, Subs/Channel UI & VirusTotal CI releases"
+    ]
   },
   "1.0.14": {
     "versionCode": 15,
@@ -42,15 +49,6 @@
   },
   "1.0.10": {
     "versionCode": 11,
-    "changelog": [
-      "fix(tv): prevent player UP & drawer edge D-pad locks, fix drawer Back & isolate release notes",
-      "TV playback codec fallback, shorter Search pill, Assam/India News, Subs/Channel UI & VirusTotal CI releases",
-      "TV UX polish: top-bar Up clamp, News sub channels, one-tap state & Auto Resume tab",
-      "Fix TV player drawers, Like/Dislike, sidebar alignment, Kids parent lock & landing page"
-    ]
-  },
-  "1.0.9": {
-    "versionCode": 10,
     "changelog": [
       "fix(tv): prevent player UP & drawer edge D-pad locks, fix drawer Back & isolate release notes",
       "TV playback codec fallback, shorter Search pill, Assam/India News, Subs/Channel UI & VirusTotal CI releases",

@@ -1,12 +1,22 @@
 {
   "package": {
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.14-tv1.0.14/GSTube_Mobile_v1.0.14-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.15-tv1.0.15/GSTube_Mobile_v1.0.15-arm64-v8a-release.apk"
     ],
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.14-tv1.0.14/GSTube_Mobile_v1.0.14-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.15-tv1.0.15/GSTube_Mobile_v1.0.15-armeabi-v7a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.14-tv1.0.14/GSTube_Mobile_v1.0.14-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.15-tv1.0.15/GSTube_Mobile_v1.0.15-universal-release.apk"
+  },
+  "1.0.15": {
+    "versionCode": 16,
+    "changelog": [
+      "GS Tube Mobile v1.0.15 synced with latest SmartTube InnerTube & SABR engine",
+      "a71c1d7 refactor(BlockedChannelData): cleanup and optimization",
+      "08ec2e1 Merge branch 'fix/blocked-channels-nbsp' of https://github.com/s-pielen/SmartTube",
+      "b180717 fix(settings/dev options): Disable Channels service does not cancel the already scheduled UpdateChannelsWorker",
+      "ffffa84 feat(SABR): improve host redirects from electriceel fork"
+    ]
   },
   "1.0.14": {
     "versionCode": 15,
@@ -52,16 +62,6 @@
       "011d23a bump 33.02",
       "1f65878 feat(SABR): redirects, session renewal and ANDROID_VR fix from electriceel fork",
       "5e55418 chore: update MediaServiceCore"
-    ]
-  },
-  "1.0.9": {
-    "versionCode": 10,
-    "changelog": [
-      "GS Tube Mobile v1.0.9 synced with latest SmartTube InnerTube & SABR engine",
-      "011d23a bump 33.02",
-      "1f65878 feat(SABR): redirects, session renewal and ANDROID_VR fix from electriceel fork",
-      "5e55418 chore: update MediaServiceCore",
-      "35e610d fix(DialServer): use less conflicting port"
     ]
   }
 }
