@@ -1,12 +1,22 @@
 {
   "package": {
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.15-tv1.0.15/GSTube_Mobile_v1.0.15-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.16-tv1.0.16/GSTube_Mobile_v1.0.16-arm64-v8a-release.apk"
     ],
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.15-tv1.0.15/GSTube_Mobile_v1.0.15-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.16-tv1.0.16/GSTube_Mobile_v1.0.16-armeabi-v7a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.15-tv1.0.15/GSTube_Mobile_v1.0.15-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.16-tv1.0.16/GSTube_Mobile_v1.0.16-universal-release.apk"
+  },
+  "1.0.16": {
+    "versionCode": 17,
+    "changelog": [
+      "GS Tube Mobile v1.0.16 synced with latest SmartTube InnerTube & SABR engine",
+      "16d07c6 bump 33.04",
+      "0b33fe5 feat(VideoLoaderController): improve fetching; ExoPlayerInitializer: improve buffer setup; chore: update SharedModules",
+      "a71c1d7 refactor(BlockedChannelData): cleanup and optimization",
+      "08ec2e1 Merge branch 'fix/blocked-channels-nbsp' of https://github.com/s-pielen/SmartTube"
+    ]
   },
   "1.0.15": {
     "versionCode": 16,
@@ -52,16 +62,6 @@
     "versionCode": 12,
     "changelog": [
       "Fix TV player drawers, Like/Dislike, sidebar alignment, Kids parent lock & landing page"
-    ]
-  },
-  "1.0.10": {
-    "versionCode": 11,
-    "changelog": [
-      "GS Tube Mobile v1.0.10 synced with latest SmartTube InnerTube & SABR engine",
-      "c8d25e6 revert(SABR): subtitle roles; update MediaServiceCore",
-      "011d23a bump 33.02",
-      "1f65878 feat(SABR): redirects, session renewal and ANDROID_VR fix from electriceel fork",
-      "5e55418 chore: update MediaServiceCore"
     ]
   }
 }
