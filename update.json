@@ -1,12 +1,22 @@
 {
   "package": {
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.16-tv1.0.16/GSTube_Mobile_v1.0.16-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.17-tv1.0.17/GSTube_Mobile_v1.0.17-arm64-v8a-release.apk"
     ],
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.16-tv1.0.16/GSTube_Mobile_v1.0.16-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.17-tv1.0.17/GSTube_Mobile_v1.0.17-armeabi-v7a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.16-tv1.0.16/GSTube_Mobile_v1.0.16-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.17-tv1.0.17/GSTube_Mobile_v1.0.17-universal-release.apk"
+  },
+  "1.0.17": {
+    "versionCode": 18,
+    "changelog": [
+      "GS Tube Mobile v1.0.17 synced with latest SmartTube InnerTube & SABR engine",
+      "b754124 feat(AppDialog): add long press callback; not interested menu: short press for quick mark/long press to bring the reason dialogue; player/misc settings: reorder items",
+      "16d07c6 bump 33.04",
+      "0b33fe5 feat(VideoLoaderController): improve fetching; ExoPlayerInitializer: improve buffer setup; chore: update SharedModules",
+      "a71c1d7 refactor(BlockedChannelData): cleanup and optimization"
+    ]
   },
   "1.0.16": {
     "versionCode": 17,
@@ -56,12 +66,6 @@
       "e86591e Merge branch 'Resshi-patch-943862'",
       "777c518 Merge branch 'patch-943862' of https://github.com/Resshi/SmartTubeNext into Resshi-patch-943862",
       "1cd2760 fix(SABR): Swapped a new SABR session into the playing streams when the server asks for a player response"
-    ]
-  },
-  "1.0.11": {
-    "versionCode": 12,
-    "changelog": [
-      "Fix TV player drawers, Like/Dislike, sidebar alignment, Kids parent lock & landing page"
     ]
   }
 }
