@@ -1,12 +1,22 @@
 {
   "package": {
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.17-tv1.0.17/GSTube_Mobile_v1.0.17-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.18-tv1.0.18/GSTube_Mobile_v1.0.18-arm64-v8a-release.apk"
     ],
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.17-tv1.0.17/GSTube_Mobile_v1.0.17-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.18-tv1.0.18/GSTube_Mobile_v1.0.18-armeabi-v7a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.17-tv1.0.17/GSTube_Mobile_v1.0.17-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.18-tv1.0.18/GSTube_Mobile_v1.0.18-universal-release.apk"
+  },
+  "1.0.18": {
+    "versionCode": 19,
+    "changelog": [
+      "GS Tube Mobile v1.0.18 synced with latest SmartTube InnerTube & SABR engine",
+      "fe15952 bump 33.05",
+      "9c1da51 fix(NotInterested): by default use feedback token gotten from the reasons; update MediaServiceCore",
+      "b754124 feat(AppDialog): add long press callback; not interested menu: short press for quick mark/long press to bring the reason dialogue; player/misc settings: reorder items",
+      "16d07c6 bump 33.04"
+    ]
   },
   "1.0.17": {
     "versionCode": 18,
@@ -56,16 +66,6 @@
       "cb0f6a6 fix(settings/audio delay): accept comma as a decimal separator",
       "feac041 chore: remove unused string",
       "e86591e Merge branch 'Resshi-patch-943862'"
-    ]
-  },
-  "1.0.12": {
-    "versionCode": 13,
-    "changelog": [
-      "GS Tube Mobile v1.0.12 synced with latest SmartTube InnerTube & SABR engine",
-      "feac041 chore: remove unused string",
-      "e86591e Merge branch 'Resshi-patch-943862'",
-      "777c518 Merge branch 'patch-943862' of https://github.com/Resshi/SmartTubeNext into Resshi-patch-943862",
-      "1cd2760 fix(SABR): Swapped a new SABR session into the playing streams when the server asks for a player response"
     ]
   }
 }
