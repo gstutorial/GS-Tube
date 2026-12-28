@@ -1,12 +1,22 @@
 {
   "package": {
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.18-tv1.0.18/GSTube_Mobile_v1.0.18-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.19-tv1.0.19/GSTube_Mobile_v1.0.19-arm64-v8a-release.apk"
     ],
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.18-tv1.0.18/GSTube_Mobile_v1.0.18-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.19-tv1.0.19/GSTube_Mobile_v1.0.19-armeabi-v7a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.18-tv1.0.18/GSTube_Mobile_v1.0.18-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.19-tv1.0.19/GSTube_Mobile_v1.0.19-universal-release.apk"
+  },
+  "1.0.19": {
+    "versionCode": 20,
+    "changelog": [
+      "GS Tube Mobile v1.0.19 synced with latest SmartTube InnerTube & SABR engine",
+      "0942be1 chore: update SharedModules",
+      "641cf36 feat(player): comment count; update MediaServiceCore",
+      "1c7b827 chore: update MediaServiceCore",
+      "890bf80 chore: update MediaServiceCore"
+    ]
   },
   "1.0.18": {
     "versionCode": 19,
@@ -56,16 +66,6 @@
       "ffffa84 feat(SABR): improve host redirects from electriceel fork",
       "a609775 refactor(PlayerEngine): add getBufferedPositionMs",
       "e95c662 refactor(DebugInfoManager): pass ExoPlayerController to constructor to obtain player' protocol"
-    ]
-  },
-  "1.0.13": {
-    "versionCode": 14,
-    "changelog": [
-      "GS Tube Mobile v1.0.13 synced with latest SmartTube InnerTube & SABR engine",
-      "e95c662 refactor(DebugInfoManager): pass ExoPlayerController to constructor to obtain player' protocol",
-      "cb0f6a6 fix(settings/audio delay): accept comma as a decimal separator",
-      "feac041 chore: remove unused string",
-      "e86591e Merge branch 'Resshi-patch-943862'"
     ]
   }
 }
