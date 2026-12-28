@@ -1,12 +1,22 @@
 {
   "package": {
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.19-tv1.0.19/GSTubeTV_v1.0.19-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.20-tv1.0.20/GSTubeTV_v1.0.20-armeabi-v7a-release.apk"
     ],
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.19-tv1.0.19/GSTubeTV_v1.0.19-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.20-tv1.0.20/GSTubeTV_v1.0.20-arm64-v8a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.19-tv1.0.19/GSTubeTV_v1.0.19-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.20-tv1.0.20/GSTubeTV_v1.0.20-universal-release.apk"
+  },
+  "1.0.20": {
+    "versionCode": 21,
+    "changelog": [
+      "GS Tube TV v1.0.20 synced with SmartTube engine & TV optimizations",
+      "2326bc5 chore: update MediaServiceCore",
+      "7cacd25 chore: update SharedModules",
+      "0942be1 chore: update SharedModules",
+      "641cf36 feat(player): comment count; update MediaServiceCore"
+    ]
   },
   "1.0.19": {
     "versionCode": 20,
@@ -42,13 +52,6 @@
   },
   "1.0.15": {
     "versionCode": 16,
-    "changelog": [
-      "fix(tv): prevent player UP & drawer edge D-pad locks, fix drawer Back & isolate release notes",
-      "TV playback codec fallback, shorter Search pill, Assam/India News, Subs/Channel UI & VirusTotal CI releases"
-    ]
-  },
-  "1.0.14": {
-    "versionCode": 15,
     "changelog": [
       "fix(tv): prevent player UP & drawer edge D-pad locks, fix drawer Back & isolate release notes",
       "TV playback codec fallback, shorter Search pill, Assam/India News, Subs/Channel UI & VirusTotal CI releases"

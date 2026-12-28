@@ -1,12 +1,22 @@
 {
   "package": {
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.19-tv1.0.19/GSTube_Mobile_v1.0.19-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.20-tv1.0.20/GSTube_Mobile_v1.0.20-arm64-v8a-release.apk"
     ],
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.19-tv1.0.19/GSTube_Mobile_v1.0.19-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.20-tv1.0.20/GSTube_Mobile_v1.0.20-armeabi-v7a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.19-tv1.0.19/GSTube_Mobile_v1.0.19-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.20-tv1.0.20/GSTube_Mobile_v1.0.20-universal-release.apk"
+  },
+  "1.0.20": {
+    "versionCode": 21,
+    "changelog": [
+      "GS Tube Mobile v1.0.20 synced with latest SmartTube InnerTube & SABR engine",
+      "2326bc5 chore: update MediaServiceCore",
+      "7cacd25 chore: update SharedModules",
+      "0942be1 chore: update SharedModules",
+      "641cf36 feat(player): comment count; update MediaServiceCore"
+    ]
   },
   "1.0.19": {
     "versionCode": 20,
@@ -56,16 +66,6 @@
       "08ec2e1 Merge branch 'fix/blocked-channels-nbsp' of https://github.com/s-pielen/SmartTube",
       "b180717 fix(settings/dev options): Disable Channels service does not cancel the already scheduled UpdateChannelsWorker",
       "ffffa84 feat(SABR): improve host redirects from electriceel fork"
-    ]
-  },
-  "1.0.14": {
-    "versionCode": 15,
-    "changelog": [
-      "GS Tube Mobile v1.0.14 synced with latest SmartTube InnerTube & SABR engine",
-      "b180717 fix(settings/dev options): Disable Channels service does not cancel the already scheduled UpdateChannelsWorker",
-      "ffffa84 feat(SABR): improve host redirects from electriceel fork",
-      "a609775 refactor(PlayerEngine): add getBufferedPositionMs",
-      "e95c662 refactor(DebugInfoManager): pass ExoPlayerController to constructor to obtain player' protocol"
     ]
   }
 }
