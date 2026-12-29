@@ -1,12 +1,22 @@
 {
   "package": {
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.20-tv1.0.20/GSTube_Mobile_v1.0.20-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.21-tv1.0.21/GSTube_Mobile_v1.0.21-arm64-v8a-release.apk"
     ],
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.20-tv1.0.20/GSTube_Mobile_v1.0.20-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.21-tv1.0.21/GSTube_Mobile_v1.0.21-armeabi-v7a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.20-tv1.0.20/GSTube_Mobile_v1.0.20-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.21-tv1.0.21/GSTube_Mobile_v1.0.21-universal-release.apk"
+  },
+  "1.0.21": {
+    "versionCode": 22,
+    "changelog": [
+      "GS Tube Mobile v1.0.21 synced with latest SmartTube InnerTube & SABR engine",
+      "553d5f0 bump 33.07",
+      "602d9ea fix(DIAL): api 17 fix",
+      "7f763fa Merge branch 'pederbe-contrib/index-page-videos'",
+      "c717feb Merge branch 'contrib/index-page-videos' of https://github.com/pederbe/SmartTube into pederbe-contrib/index-page-videos"
+    ]
   },
   "1.0.20": {
     "versionCode": 21,
@@ -56,16 +66,6 @@
       "0b33fe5 feat(VideoLoaderController): improve fetching; ExoPlayerInitializer: improve buffer setup; chore: update SharedModules",
       "a71c1d7 refactor(BlockedChannelData): cleanup and optimization",
       "08ec2e1 Merge branch 'fix/blocked-channels-nbsp' of https://github.com/s-pielen/SmartTube"
-    ]
-  },
-  "1.0.15": {
-    "versionCode": 16,
-    "changelog": [
-      "GS Tube Mobile v1.0.15 synced with latest SmartTube InnerTube & SABR engine",
-      "a71c1d7 refactor(BlockedChannelData): cleanup and optimization",
-      "08ec2e1 Merge branch 'fix/blocked-channels-nbsp' of https://github.com/s-pielen/SmartTube",
-      "b180717 fix(settings/dev options): Disable Channels service does not cancel the already scheduled UpdateChannelsWorker",
-      "ffffa84 feat(SABR): improve host redirects from electriceel fork"
     ]
   }
 }

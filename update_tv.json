@@ -1,12 +1,22 @@
 {
   "package": {
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.20-tv1.0.20/GSTubeTV_v1.0.20-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.21-tv1.0.21/GSTubeTV_v1.0.21-armeabi-v7a-release.apk"
     ],
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.20-tv1.0.20/GSTubeTV_v1.0.20-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.21-tv1.0.21/GSTubeTV_v1.0.21-arm64-v8a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.20-tv1.0.20/GSTubeTV_v1.0.20-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.21-tv1.0.21/GSTubeTV_v1.0.21-universal-release.apk"
+  },
+  "1.0.21": {
+    "versionCode": 22,
+    "changelog": [
+      "GS Tube TV v1.0.21 synced with SmartTube engine & TV optimizations",
+      "553d5f0 bump 33.07",
+      "602d9ea fix(DIAL): api 17 fix",
+      "7f763fa Merge branch 'pederbe-contrib/index-page-videos'",
+      "c717feb Merge branch 'contrib/index-page-videos' of https://github.com/pederbe/SmartTube into pederbe-contrib/index-page-videos"
+    ]
   },
   "1.0.20": {
     "versionCode": 21,
@@ -48,13 +58,6 @@
     "versionCode": 17,
     "changelog": [
       "fix(tv): prevent player UP & drawer edge D-pad locks, fix drawer Back & isolate release notes"
-    ]
-  },
-  "1.0.15": {
-    "versionCode": 16,
-    "changelog": [
-      "fix(tv): prevent player UP & drawer edge D-pad locks, fix drawer Back & isolate release notes",
-      "TV playback codec fallback, shorter Search pill, Assam/India News, Subs/Channel UI & VirusTotal CI releases"
     ]
   }
 }
