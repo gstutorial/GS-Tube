@@ -1,12 +1,22 @@
 {
   "package": {
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.21-tv1.0.21/GSTubeTV_v1.0.21-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.22-tv1.0.22/GSTubeTV_v1.0.22-armeabi-v7a-release.apk"
     ],
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.21-tv1.0.21/GSTubeTV_v1.0.21-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.22-tv1.0.22/GSTubeTV_v1.0.22-arm64-v8a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.21-tv1.0.21/GSTubeTV_v1.0.21-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.22-tv1.0.22/GSTubeTV_v1.0.22-universal-release.apk"
+  },
+  "1.0.22": {
+    "versionCode": 23,
+    "changelog": [
+      "GS Tube TV v1.0.22 synced with SmartTube engine & TV optimizations",
+      "98b6ce5 chore: update SharedModules",
+      "553d5f0 bump 33.07",
+      "602d9ea fix(DIAL): api 17 fix",
+      "7f763fa Merge branch 'pederbe-contrib/index-page-videos'"
+    ]
   },
   "1.0.21": {
     "versionCode": 22,
@@ -50,12 +60,6 @@
   },
   "1.0.17": {
     "versionCode": 18,
-    "changelog": [
-      "fix(tv): prevent player UP & drawer edge D-pad locks, fix drawer Back & isolate release notes"
-    ]
-  },
-  "1.0.16": {
-    "versionCode": 17,
     "changelog": [
       "fix(tv): prevent player UP & drawer edge D-pad locks, fix drawer Back & isolate release notes"
     ]
