@@ -1,12 +1,22 @@
 {
   "package": {
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.22-tv1.0.22/GSTube_Mobile_v1.0.22-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.23-tv1.0.23/GSTube_Mobile_v1.0.23-arm64-v8a-release.apk"
     ],
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.22-tv1.0.22/GSTube_Mobile_v1.0.22-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.23-tv1.0.23/GSTube_Mobile_v1.0.23-armeabi-v7a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.22-tv1.0.22/GSTube_Mobile_v1.0.22-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.23-tv1.0.23/GSTube_Mobile_v1.0.23-universal-release.apk"
+  },
+  "1.0.23": {
+    "versionCode": 24,
+    "changelog": [
+      "GS Tube Mobile v1.0.23 synced with latest SmartTube InnerTube & SABR engine",
+      "6086767 Merge branch 'pederbe-contrib/batch-playback-history'",
+      "bcb1f0c Merge branch 'contrib/batch-playback-history' of https://github.com/pederbe/SmartTube into pederbe-contrib/batch-playback-history",
+      "e2be345 Merge branch 'pederbe-contrib/use-sabr-format-ids'",
+      "b5f80cc Merge branch 'contrib/use-sabr-format-ids' of https://github.com/pederbe/SmartTube into pederbe-contrib/use-sabr-format-ids"
+    ]
   },
   "1.0.22": {
     "versionCode": 23,
@@ -56,16 +66,6 @@
       "9c1da51 fix(NotInterested): by default use feedback token gotten from the reasons; update MediaServiceCore",
       "b754124 feat(AppDialog): add long press callback; not interested menu: short press for quick mark/long press to bring the reason dialogue; player/misc settings: reorder items",
       "16d07c6 bump 33.04"
-    ]
-  },
-  "1.0.17": {
-    "versionCode": 18,
-    "changelog": [
-      "GS Tube Mobile v1.0.17 synced with latest SmartTube InnerTube & SABR engine",
-      "b754124 feat(AppDialog): add long press callback; not interested menu: short press for quick mark/long press to bring the reason dialogue; player/misc settings: reorder items",
-      "16d07c6 bump 33.04",
-      "0b33fe5 feat(VideoLoaderController): improve fetching; ExoPlayerInitializer: improve buffer setup; chore: update SharedModules",
-      "a71c1d7 refactor(BlockedChannelData): cleanup and optimization"
     ]
   }
 }
