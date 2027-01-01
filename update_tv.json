@@ -1,12 +1,22 @@
 {
   "package": {
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.25-tv1.0.25/GSTubeTV_v1.0.25-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.26-tv1.0.26/GSTubeTV_v1.0.26-armeabi-v7a-release.apk"
     ],
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.25-tv1.0.25/GSTubeTV_v1.0.25-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.26-tv1.0.26/GSTubeTV_v1.0.26-arm64-v8a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.25-tv1.0.25/GSTubeTV_v1.0.25-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.26-tv1.0.26/GSTubeTV_v1.0.26-universal-release.apk"
+  },
+  "1.0.26": {
+    "versionCode": 27,
+    "changelog": [
+      "GS Tube TV v1.0.26 synced with SmartTube engine & TV optimizations",
+      "42195a3 chore: update translation",
+      "fdafc3a Merge branch 'pederbe-contrib/video-card-size'",
+      "d47beed Merge branch 'contrib/video-card-size' of https://github.com/pederbe/SmartTube into pederbe-contrib/video-card-size",
+      "6351409 Merge branch 'MarkusKluge-watch-later-end'"
+    ]
   },
   "1.0.25": {
     "versionCode": 26,
@@ -56,16 +66,6 @@
       "602d9ea fix(DIAL): api 17 fix",
       "7f763fa Merge branch 'pederbe-contrib/index-page-videos'",
       "c717feb Merge branch 'contrib/index-page-videos' of https://github.com/pederbe/SmartTube into pederbe-contrib/index-page-videos"
-    ]
-  },
-  "1.0.20": {
-    "versionCode": 21,
-    "changelog": [
-      "GS Tube TV v1.0.20 synced with SmartTube engine & TV optimizations",
-      "2326bc5 chore: update MediaServiceCore",
-      "7cacd25 chore: update SharedModules",
-      "0942be1 chore: update SharedModules",
-      "641cf36 feat(player): comment count; update MediaServiceCore"
     ]
   }
 }
