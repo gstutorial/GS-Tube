@@ -1,12 +1,22 @@
 {
   "package": {
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.24-tv1.0.24/GSTube_Mobile_v1.0.24-arm64-v8a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.25-tv1.0.25/GSTube_Mobile_v1.0.25-arm64-v8a-release.apk"
     ],
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.24-tv1.0.24/GSTube_Mobile_v1.0.24-armeabi-v7a-release.apk"
+      "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.25-tv1.0.25/GSTube_Mobile_v1.0.25-armeabi-v7a-release.apk"
     ],
-    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.24-tv1.0.24/GSTube_Mobile_v1.0.24-universal-release.apk"
+    "downloadUrl": "https://github.com/gstutorial/GS-Tube/releases/download/v1.0.25-tv1.0.25/GSTube_Mobile_v1.0.25-universal-release.apk"
+  },
+  "1.0.25": {
+    "versionCode": 26,
+    "changelog": [
+      "GS Tube Mobile v1.0.25 synced with latest SmartTube InnerTube & SABR engine",
+      "170f065 bump 33.08; update MediaServiceCore",
+      "a4e27f4 Merge branch 'akalineskou-fix/live-stream-duration-after-end'",
+      "f71e82e Merge branch 'fix/live-stream-duration-after-end' of https://github.com/akalineskou/SmartTube into akalineskou-fix/live-stream-duration-after-end",
+      "6086767 Merge branch 'pederbe-contrib/batch-playback-history'"
+    ]
   },
   "1.0.24": {
     "versionCode": 25,
@@ -56,16 +66,6 @@
       "7cacd25 chore: update SharedModules",
       "0942be1 chore: update SharedModules",
       "641cf36 feat(player): comment count; update MediaServiceCore"
-    ]
-  },
-  "1.0.19": {
-    "versionCode": 20,
-    "changelog": [
-      "GS Tube Mobile v1.0.19 synced with latest SmartTube InnerTube & SABR engine",
-      "0942be1 chore: update SharedModules",
-      "641cf36 feat(player): comment count; update MediaServiceCore",
-      "1c7b827 chore: update MediaServiceCore",
-      "890bf80 chore: update MediaServiceCore"
     ]
   }
 }
